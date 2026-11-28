@@ -133,6 +133,80 @@ main { flex: 1; min-height: 0; }
 .pill.empty { background: rgba(255, 138, 76, .16); color: var(--empty); }
 .pill.full { background: rgba(177, 151, 252, .18); color: var(--full); }
 
+/* Panel tabs */
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; padding: 4px; border-radius: 8px; background: var(--raise); }
+.tabs button { flex: 1; padding: 6px 12px; border-radius: 6px; color: var(--muted); font-size: 13px; }
+.tabs button[aria-selected="true"] { background: rgba(255, 255, 255, .12); color: var(--ink); font-weight: 600; }
+
+/* Trip planner */
+.trip-field { display: grid; gap: 8px; }
+.trip-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.trip-badge, .trip-pin span {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent); color: var(--bg); font-size: 12px; font-weight: 700;
+}
+.trip-search { display: flex; gap: 8px; }
+.trip-search input {
+  flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--surface-line); border-radius: 8px;
+  background: var(--raise); color: var(--ink); font: inherit; font-size: 13px;
+}
+.trip-search input::placeholder { color: var(--muted); }
+.trip-search button { padding: 8px 12px; border-radius: 8px; background: var(--accent); color: var(--bg); font-size: 13px; font-weight: 600; }
+.trip-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.trip-actions button, .trip-swap, .trip-hint button {
+  padding: 5px 10px; border: 1px solid var(--surface-line); border-radius: 999px; color: var(--ink); font-size: 12px;
+}
+.trip-actions button:hover, .trip-swap:hover, .trip-hint button:hover { border-color: var(--accent); }
+.trip-actions button[aria-pressed="true"] { border-color: var(--accent); background: rgba(56, 217, 169, .14); color: var(--accent); }
+.trip-msg { color: var(--muted); font-size: 12px; }
+.trip-msg:empty, .trip-hits:empty { display: none; }
+.trip-hits { list-style: none; border: 1px solid var(--surface-line); border-radius: 8px; overflow: hidden; }
+.trip-hits li + li { border-top: 1px solid var(--surface-line); }
+.trip-hits button { display: grid; width: 100%; padding: 7px 10px; text-align: left; }
+.trip-hits button:hover { background: var(--raise); }
+.trip-hits .name { font-size: 13px; font-weight: 600; }
+.trip-hits .full { overflow: hidden; color: var(--muted); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.trip-swap { display: block; margin: 10px 0 10px auto; color: var(--muted); }
+.trip-out { margin-top: 20px; padding-top: 4px; border-top: 1px solid var(--surface-line); }
+.trip-intro { margin-top: 12px; line-height: 1.5; }
+.trip-leg { margin-top: 16px; }
+.trip-leg > .muted { margin-top: 2px; font-size: 12px; }
+.trip-list { list-style: none; display: grid; gap: 6px; margin-top: 10px; }
+.trip-cand {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; padding: 9px 12px;
+  border: 1px solid var(--surface-line); border-radius: 8px; background: var(--raise); text-align: left;
+}
+.trip-cand:hover { border-color: rgba(255, 255, 255, .25); }
+.trip-cand.best { border-color: var(--accent); box-shadow: 0 0 12px rgba(56, 217, 169, .18); }
+.trip-cand .name { min-width: 0; overflow: hidden; font-size: 13px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.trip-cand .facts { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.tag { margin-left: 8px; padding: 0 6px; border-radius: 4px; background: rgba(255, 255, 255, .08); color: var(--ink); font-size: 11px; font-weight: 600; }
+.trip-cand .tag { color: var(--accent); background: rgba(56, 217, 169, .12); }
+.chip { align-self: center; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.chip.low { background: rgba(81, 207, 102, .14); color: var(--ok); }
+.chip.watch { background: rgba(255, 212, 59, .14); color: #FFD43B; }
+.chip.empty.high { background: rgba(255, 138, 76, .16); color: var(--empty); }
+.chip.full.high { background: rgba(177, 151, 252, .18); color: var(--full); }
+.chip.no-forecast { background: rgba(255, 255, 255, .06); color: var(--muted); font-weight: 400; }
+.trip-empty, .trip-note { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: var(--raise); font-size: 12px; line-height: 1.5; }
+.trip-note { border-left: 3px solid var(--off); color: var(--muted); }
+.trip-ride { margin-top: 16px; padding: 10px 12px; border-left: 3px solid var(--accent); border-radius: 4px; background: rgba(56, 217, 169, .08); }
+.trip-ride strong { font-size: 14px; }
+.trip-ride .muted { margin-top: 2px; font-size: 12px; }
+
+/* Trip on the map */
+.trip-hint {
+  position: absolute; left: 50%; top: 12px; z-index: 1000; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; max-width: calc(100% - 24px); padding: 8px 8px 8px 14px;
+  border-radius: 999px; font-size: 13px; white-space: nowrap;
+}
+#map.picking, #map.picking .leaflet-interactive { cursor: crosshair !important; }
+.trip-pin span { width: 28px; height: 28px; border: 2px solid var(--bg); font-size: 14px; box-shadow: 0 0 0 3px rgba(56, 217, 169, .35), 0 0 14px var(--accent); }
+.trip-route { stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.trip-route.estimate { stroke-dasharray: 8 8; }
+.trip-glow { stroke: var(--accent); stroke-width: 12; stroke-opacity: .25; filter: blur(3px); stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.trip-walk { stroke: var(--ink); stroke-width: 2; stroke-opacity: .7; stroke-dasharray: 1 6; stroke-linecap: round; fill: none; }
+
 /* Tooltip */
 .tip strong { display: block; }
 .tip span { color: var(--muted); }
@@ -252,7 +326,7 @@ main { flex: 1; min-height: 0; }
   .brand { flex: 1 1 100%; }
   .cities, .views { display: none; }
   #city-select, #view-select { display: block; flex: 1; width: auto; min-width: 0; }
-  .top select, .picker select { font-size: 16px; } /* below 16px iOS Safari zooms in on focus */
+  .top select, .picker select, .trip-search input { font-size: 16px; } /* below 16px iOS Safari zooms in on focus */
   .status { flex: 1 1 100%; flex-wrap: wrap; gap: 4px 8px; }
 
   /* map view: full-height map, station panel as a bottom sheet */

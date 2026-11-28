@@ -49,45 +49,52 @@
         </ul>
       </div>
 
-      <aside class="panel" aria-label="Station details">
+      <aside class="panel" aria-label="Station and trip">
         <button type="button" id="sheet-toggle" class="sheet-toggle" aria-expanded="false"><span id="sheet-title"></span></button>
         <p id="demo-note" class="demo-note" role="note" hidden></p>
-        <div class="picker">
-          <label for="station-select">Station</label>
-          <select id="station-select"><option value="">Choose a station…</option></select>
+        <div class="tabs" role="tablist" aria-label="Panel">
+          <button type="button" role="tab" id="tab-station" data-tab="station" aria-selected="true" aria-controls="pane-station">Station</button>
+          <button type="button" role="tab" id="tab-trip" data-tab="trip" aria-selected="false" aria-controls="pane-trip" tabindex="-1">Trip</button>
         </div>
-        <p id="hint" class="muted">Select a station on the map to see its details.</p>
-
-        <section id="station" hidden>
-          <h2 id="st-name"></h2>
-          <p id="st-sub" class="muted"></p>
-          <div class="cards">
-            <div class="card"><span class="label">Bikes now</span><span id="st-bikes" class="num"></span></div>
-            <div class="card"><span class="label">Free docks</span><span id="st-free" class="num"></span></div>
+        <div id="pane-station" role="tabpanel" aria-labelledby="tab-station">
+          <div class="picker">
+            <label for="station-select">Station</label>
+            <select id="station-select"><option value="">Choose a station…</option></select>
           </div>
-          <div class="box">
-            <h3>Next 30 minutes</h3>
-            <p id="st-message" class="muted" hidden></p>
-            <div id="row-empty" class="prow">
-              <div class="prow-head"><span>Runs out of bikes</span><span class="pct"></span></div>
-              <div class="track" aria-hidden="true"><div class="fill"></div></div>
-            </div>
-            <div id="row-full" class="prow">
-              <div class="prow-head"><span>Fills up</span><span class="pct"></span></div>
-              <div class="track" aria-hidden="true"><div class="fill"></div></div>
-            </div>
-          </div>
-          <h3>Bikes, last 3 hours</h3>
-          <svg id="spark" viewBox="0 0 320 60" preserveAspectRatio="none" role="img">
-            <path class="area"></path><path class="line" vector-effect="non-scaling-stroke"></path>
-          </svg>
-          <p id="spark-empty" class="muted" hidden>No history yet</p>
-        </section>
+          <p id="hint" class="muted">Select a station on the map to see its details.</p>
 
-        <section id="risk" hidden>
-          <h3 id="risk-title"></h3>
-          <ol id="risk-list"></ol>
-        </section>
+          <section id="station" hidden>
+            <h2 id="st-name"></h2>
+            <p id="st-sub" class="muted"></p>
+            <div class="cards">
+              <div class="card"><span class="label">Bikes now</span><span id="st-bikes" class="num"></span></div>
+              <div class="card"><span class="label">Free docks</span><span id="st-free" class="num"></span></div>
+            </div>
+            <div class="box">
+              <h3>Next 30 minutes</h3>
+              <p id="st-message" class="muted" hidden></p>
+              <div id="row-empty" class="prow">
+                <div class="prow-head"><span>Runs out of bikes</span><span class="pct"></span></div>
+                <div class="track" aria-hidden="true"><div class="fill"></div></div>
+              </div>
+              <div id="row-full" class="prow">
+                <div class="prow-head"><span>Fills up</span><span class="pct"></span></div>
+                <div class="track" aria-hidden="true"><div class="fill"></div></div>
+              </div>
+            </div>
+            <h3>Bikes, last 3 hours</h3>
+            <svg id="spark" viewBox="0 0 320 60" preserveAspectRatio="none" role="img">
+              <path class="area"></path><path class="line" vector-effect="non-scaling-stroke"></path>
+            </svg>
+            <p id="spark-empty" class="muted" hidden>No history yet</p>
+          </section>
+
+          <section id="risk" hidden>
+            <h3 id="risk-title"></h3>
+            <ol id="risk-list"></ol>
+          </section>
+        </div>
+        <div id="pane-trip" role="tabpanel" aria-labelledby="tab-trip" hidden></div>
       </aside>
     </section>
 

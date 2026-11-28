@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {distanceM, walkMinutes, estimateRide, riskLabel, pickups, dropoffs, fullValidated, MAX_WALK_M} from './trip-logic.js';
+import {distanceM, walkMinutes, estimateRide, riskLabel, pickups, dropoffs, fullValidated, MAX_WALK_M, planDrops,
+  chipText, NO_FORECAST, pickFacts, dropFacts, rideText, basisNote, USUAL_NOTE, CITY_NOTE, shortName} from './trip-logic.js';
 
 const P = {lat: 47.5, lon: 19.05};
 const M_PER_DEG_LAT = 6371000 * Math.PI / 180;
@@ -82,4 +83,40 @@ test('fullValidated needs a finite full PR-AUC', () => {
   assert.equal(fullValidated({metrics: {'mol-bubi': {full: {pr_auc: 0.2}}}}, 'mol-bubi'), true);
   assert.equal(fullValidated({metrics: {}}, 'mol-bubi'), false);
   assert.equal(fullValidated(null, 'mol-bubi'), false);
+});
+
+test('planDrops pins the route end from the estimate and relabels with the routed ride', () => {
+  // near: 100 m but high when judged by the model; far: 300 m, low by model, high by the usual rate at 11:00
+  const full = hours(0); full[11] = 0.5;
+  const st = [at('near', 100), at('far', 300)];
+  const r = risks({near: {pFull: 0.5}, far: {pFull: 0.01}});
+  const profiles = {near: prof({full}), far: prof({full})};
+  const pick = {station: at('p', -2000), walkMin: 5};
+  const calls = [];
+  const quick = planDrops(P, pick, st, r, profiles, 0.08, true, NOW, (s) => { calls.push(s.id); return {minutes: 10, km: 2.5}; });
+  assert.deepEqual(calls, ['far']);
+  assert.equal(quick.minutesAhead, 15);
+  assert.deepEqual(quick.drops.map((d) => [d.station.id, d.label, d.basis]), [['far', 'low', 'model'], ['near', 'high', 'model']]);
+  // the route comes back much slower: arrival beyond 30 min, both judged by the usual rate, end still first
+  const slow = planDrops(P, pick, st, r, profiles, 0.08, true, NOW, () => ({minutes: 40, km: 9}));
+  assert.equal(slow.end.id, 'far');
+  assert.deepEqual(slow.drops.map((d) => [d.station.id, d.basis]), [['far', 'usual'], ['near', 'usual']]);
+  assert.equal(basisNote(slow.drops, true), USUAL_NOTE);
+  assert.deepEqual(planDrops(P, pick, [at('x', 2000)], r, profiles, 0.08, true, NOW, () => assert.fail()).drops, []);
+});
+
+test('trip copy: chips, facts, ride line, notes, short names', () => {
+  assert.deepEqual(['low', 'watch', 'high', null, 'unjudged'].map(chipText), ['low', 'watch', 'high', NO_FORECAST, NO_FORECAST]);
+  const c = (extra) => ({station: at('s', 0, extra), walkMin: 3.4});
+  assert.equal(pickFacts(c({bikes: 1})), '3 min walk · 1 bike');
+  assert.equal(pickFacts({...c({bikes: 12}), walkMin: 0.2}), '1 min walk · 12 bikes');
+  assert.equal(dropFacts(c({slots: 7}), true), '3 min walk · 7 free docks');
+  assert.equal(dropFacts(c({slots: null}), true), '3 min walk');
+  assert.equal(dropFacts(c({slots: null}), false), '3 min walk · this station has no docks');
+  assert.equal(rideText({minutes: 11.6, km: 3.04}), 'Ride 12 min · 3.0 km');
+  assert.equal(basisNote([], false), null);
+  assert.equal(basisNote([{basis: 'none'}], false), CITY_NOTE);
+  assert.equal(basisNote([{basis: 'model'}], true), null);
+  assert.equal(shortName('Oktogon, Terézváros, Budapest, Hungary'), 'Oktogon');
+  for (const s of [USUAL_NOTE, CITY_NOTE]) assert.ok(!/%|\bwill\b/.test(s));
 });

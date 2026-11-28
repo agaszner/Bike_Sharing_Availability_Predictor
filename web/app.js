@@ -5,6 +5,7 @@ import {NETWORKS, parseHash, weatherFrom, stationsFrom, markerState, stateWords,
 import {mountFlows} from './flows.js';
 import {mountModel} from './model-view.js';
 import {mountIntro} from './intro.js';
+import {mountTrip} from './trip.js';
 
 export {NETWORKS};
 
@@ -73,7 +74,11 @@ function renderMarkers() {
     if (!m) {
       m = L.circleMarker([s.lat, s.lon], {renderer, radius: 6, weight: 4, opacity: 0.35, fillOpacity: 1})
         .bindTooltip((l) => tooltipNode(l.station), {direction: 'top', offset: [0, -6]})
-        .on('click', () => { select(s.id); if (sheetCover()) panToStation(s); })
+        .on('click', () => {
+          if (trip.isPicking()) return; // the click bubbles to the map, which sets the trip point
+          select(s.id);
+          if (sheetCover()) panToStation(s);
+        })
         .addTo(layer);
       markers.set(s.id, m);
     } else {
@@ -209,9 +214,50 @@ function panToStation(s) {
   map.panTo(map.unproject(at), {animate: !REDUCED});
 }
 
+// Station / Trip tabs; arrow keys move between them (roving tabindex)
+const tabs = [...document.querySelectorAll('.panel [role="tab"]')];
+const tripTab = () => $('#tab-trip').getAttribute('aria-selected') === 'true';
+function showTab(name) {
+  for (const t of tabs) {
+    const on = t.dataset.tab === name;
+    t.setAttribute('aria-selected', on);
+    t.tabIndex = on ? 0 : -1;
+    $(`#${t.getAttribute('aria-controls')}`).hidden = !on;
+  }
+  renderTitle();
+}
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => showTab(t.dataset.tab));
+  t.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    showTab(next.dataset.tab);
+    next.focus();
+  });
+});
+
+let trip = null; // set before any render; null only while mountTrip runs its first render
+trip = mountTrip($('#pane-trip'), {
+  map, getState: () => state,
+  onSelect: (id) => {
+    showTab('station');
+    select(id);
+    const s = state.stations.find((x) => x.id === id);
+    if (s) panToStation(s);
+  },
+  onChange: () => renderTitle(),
+  onPicking: (active) => setSheet(!active), // phones: get the sheet out of the way while picking
+});
+
+function renderTitle() {
+  const s = state.stations.find((x) => x.id === state.selected);
+  $('#sheet-title').textContent = tripTab() ? trip?.summary() ?? '' : s ? s.name : $('#hint').textContent;
+}
+
 function renderPanel() {
   const s = state.stations.find((x) => x.id === state.selected);
-  $('#sheet-title').textContent = s ? s.name : $('#hint').textContent;
+  renderTitle();
   $('#hint').hidden = Boolean(s);
   $('#station').hidden = !s;
   if (s) renderStation(s);
@@ -252,6 +298,7 @@ function render() {
   renderHalo();
   renderPanel();
   renderStatus();
+  trip.refresh();
 }
 
 async function loadStatic() {
@@ -292,6 +339,7 @@ function switchNetwork(network) {
   ++seq; // drop any in-flight response for the previous city
   Object.assign(state, {network, stations: [], risks: new Map(), latest: null, weather: null, updated: null,
     failed: false, selected: null});
+  trip.reset();
   layer.clearLayers();
   pulses.clearLayers();
   markers.clear();

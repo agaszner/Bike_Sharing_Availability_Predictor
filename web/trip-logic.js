@@ -56,3 +56,38 @@ export function dropoffs(point, stations, risks, profiles, thresholdFull, fullVa
 }
 
 export const fullValidated = (model, networkId) => Number.isFinite(model?.metrics?.[networkId]?.full?.pr_auc);
+
+// Drop-offs near b for a ride from the chosen pick-up. The route end is the best station by the straight-line
+// estimate, so it stays put when the routed ride arrives (no re-route ping-pong); the labels and basis then use
+// the ride rideTo(end) returns (the route once known), and the route end is listed first.
+export function planDrops(b, pick, stations, risks, profiles, thresholdFull, validated, now, rideTo) {
+  const ahead = (ride) => Math.round(pick.walkMin + ride.minutes);
+  const args = [b, stations, risks, profiles, thresholdFull, validated];
+  const end = dropoffs(...args, ahead(estimateRide(pick.station, b)), now, 1)[0];
+  if (!end) return {drops: [], end: null, ride: null, minutesAhead: null};
+  const ride = rideTo(end.station);
+  const minutesAhead = ahead(ride);
+  const all = dropoffs(...args, minutesAhead, now, Infinity);
+  const top = all.find((d) => d.station.id === end.station.id); // same candidate set, only labels differ
+  return {drops: [top, ...all.filter((d) => d !== top)].slice(0, 3), end: end.station, ride, minutesAhead};
+}
+
+// ---- Trip panel copy (no percentages) ----
+export const NO_FORECAST = 'no forecast';
+export const chipText = (label) => (label === 'low' || label === 'watch' || label === 'high' ? label : NO_FORECAST);
+const walkText = (min) => `${Math.max(1, Math.round(min))} min walk`;
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const pickFacts = (c) => `${walkText(c.walkMin)} · ${count(c.station.bikes, 'bike', 'bikes')}`;
+export function dropFacts(c, docked) {
+  if (!docked) return `${walkText(c.walkMin)} · this station has no docks`;
+  return c.station.slots == null ? walkText(c.walkMin) : `${walkText(c.walkMin)} · ${count(c.station.slots, 'free dock', 'free docks')}`;
+}
+export const rideText = (ride) => `Ride ${Math.max(1, Math.round(ride.minutes))} min · ${ride.km.toFixed(1)} km`;
+export const USUAL_NOTE = "Arrival is beyond the 30-minute prediction window; this is the station's usual rate at that hour";
+export const CITY_NOTE = 'The model has no validated free-dock data for this city';
+export function basisNote(drops, validated) {
+  if (!drops.length) return null;
+  if (!validated) return CITY_NOTE;
+  return drops.some((d) => d.basis === 'usual') ? USUAL_NOTE : null;
+}
+export const shortName = (displayName) => displayName.split(',')[0].trim();
