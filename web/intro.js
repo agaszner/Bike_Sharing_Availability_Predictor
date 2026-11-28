@@ -34,7 +34,8 @@ function counter(label, cls) {
   return [num, el('div', {class: `counter ${cls}`}, num, el('span', {class: 'label'}, label))];
 }
 
-// model and profiles may be values or promises; demo hides the model's ratio and flags the counts as synthetic.
+// onPick(networkId or undefined) runs on every close; model and profiles may be values or promises;
+// demo hides the model's ratio and flags the counts as synthetic.
 export function mountIntro(root, {model, profiles, onPick, demo = false}) {
   if (seen()) return;
   const behind = [document.querySelector('.top'), document.querySelector('main')];
@@ -55,7 +56,7 @@ export function mountIntro(root, {model, profiles, onPick, demo = false}) {
     document.removeEventListener('keydown', onKey);
     for (const n of behind) { n.inert = false; n.classList.remove('blurred'); }
     root.hidden = true;
-    if (network) onPick(network);
+    onPick(network); // undefined: stay in the current city, still switch to the map view
     document.getElementById('map').focus(); // Leaflet makes the container focusable
   }
 

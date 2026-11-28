@@ -317,7 +317,7 @@ staticReady.then(() => {
 // shown at once; its alert counter waits for the model and profiles the map is loading anyway
 mountIntro($('#intro'), {
   model: staticReady.then(() => state.model), profiles: staticReady.then(() => state.profiles), demo: DEMO,
-  onPick: (network) => {
+  onPick: (network = state.network) => {
     location.hash = `${network}/map`;
     route(); // now, not on hashchange, so the map is visible before the intro focuses it
   },
