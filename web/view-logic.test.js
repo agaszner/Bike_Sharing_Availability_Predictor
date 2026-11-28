@@ -36,13 +36,13 @@ test('arrowWidth scales linearly with amount', () => {
   assert.equal(arrowWidth(5, 0), 1.5);
 });
 
-test('heatColor is a diverging scale: white at 0, teal when arriving, orange when leaving', () => {
-  assert.equal(heatColor(0, 5), '#ffffff');
-  assert.equal(heatColor(3, 0), '#ffffff');
-  assert.equal(heatColor(5, 5), '#0c8599');
-  assert.equal(heatColor(-5, 5), '#e8590c');
-  assert.equal(heatColor(-9, 5), '#e8590c');
-  assert.equal(heatColor(2.5, 5), '#86c2cc'); // halfway from white to #0C8599
+test('heatColor is a diverging scale: dark at 0, teal when arriving, orange when leaving', () => {
+  assert.equal(heatColor(0, 5), '#1b2028');
+  assert.equal(heatColor(3, 0), '#1b2028');
+  assert.equal(heatColor(5, 5), '#22b8cf');
+  assert.equal(heatColor(-5, 5), '#ff8a4c');
+  assert.equal(heatColor(-9, 5), '#ff8a4c');
+  assert.equal(heatColor(2.5, 5), '#1f6c7c'); // halfway from #1B2028 to #22B8CF
   assert.equal(heatColor(-2.5, 5), heatColor(-2.5, -5)); // symmetric, sign of max ignored
 });
 

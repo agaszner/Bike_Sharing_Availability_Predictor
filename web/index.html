@@ -23,14 +23,14 @@
       <button type="button" data-view="flows" aria-pressed="false">Flows</button>
       <button type="button" data-view="model" aria-pressed="false">Model</button>
     </nav>
-    <p class="status" role="status"><span id="status-text">Loading live data…</span><span id="demo-badge" class="demo" hidden>Demo model</span></p>
+    <p class="status" role="status"><span id="live-dot" class="live-dot off" aria-hidden="true"></span><span id="status-text">Loading live data…</span><span id="demo-badge" class="demo" hidden>Demo model</span></p>
   </header>
 
   <main>
     <section id="view-map" class="view" aria-label="Live map">
       <div class="map-wrap">
         <div id="map" aria-label="Map of stations, coloured by predicted availability"></div>
-        <ul class="legend" aria-label="Legend">
+        <ul class="legend glass" aria-label="Legend">
           <li><span class="swatch ok" aria-hidden="true"></span>Available</li>
           <li><span class="swatch empty" aria-hidden="true"></span>May run empty within 30 min</li>
           <li><span class="swatch full" aria-hidden="true"></span>May fill up within 30 min</li>

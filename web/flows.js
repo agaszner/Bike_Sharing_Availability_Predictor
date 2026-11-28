@@ -14,7 +14,7 @@ const MAX_FIT_ZOOM = 14;
 const ARROW_GAP = 3; // px between arrowhead tip and target circle
 const LABEL_GAP = 13; // px from circle edge to zone-name baseline
 const PANE_Z = 450;
-const COLORS = {leaving: '#E8590C', arriving: '#0C8599', neutral: '#868E96', arrow: '#6B7480'};
+const COLORS = {leaving: '#FF8A4C', arriving: '#22B8CF', neutral: '#8E959C', arrow: '#9AA5B1'};
 const DAYS = {weekday: 'average weekday', weekend: 'average weekend day'};
 const NO_DATA = 'Flow patterns appear after a few days of data collection.';
 const NOTE = 'From station bike-count changes between 10-minute snapshots. The feed has no trip records, so arrows show '
@@ -37,7 +37,7 @@ function build(root) {
     ...Array.from({length: HOURS}, (_, h) => svg('line', {x1: h, x2: h, y1: 0, y2: h % MAJOR_TICK ? 3 : 6})));
   d.days = Object.keys(DAYS).map((day) => el('button', {type: 'button', 'data-day': day},
     day === 'weekday' ? 'Weekdays' : 'Weekend'));
-  const bar = el('div', {class: 'timebar'}, d.play,
+  const bar = el('div', {class: 'timebar glass'}, d.play,
     el('label', {for: 'flow-hour', class: 'hour'}, el('span', {class: 'cap'}, 'Hour'), d.hourText),
     el('div', {class: 'slider'}, d.range, ticks),
     el('div', {class: 'seg', role: 'group', 'aria-label': 'Day type'}, ...d.days));

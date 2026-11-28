@@ -6,8 +6,9 @@ const R_MAX = 34;
 const W_MIN = 1.5;
 const W_MAX = 6;
 const BEND = 0.2; // control-point offset as a share of the arrow length
-const LEAVING = [0xE8, 0x59, 0x0C];
-const ARRIVING = [0x0C, 0x85, 0x99];
+const LEAVING = [0xFF, 0x8A, 0x4C];
+const ARRIVING = [0x22, 0xB8, 0xCF];
+const HEAT_BASE = [0x1B, 0x20, 0x28]; // zero, a raised dark cell on the dark panel
 
 export const hourText = (h) => `${String(h).padStart(2, '0')}:00`;
 
@@ -26,7 +27,7 @@ export const arrowWidth = (amount, max) => W_MIN + (W_MAX - W_MIN) * share(amoun
 export function heatColor(v, max) {
   const t = share(v, max);
   const end = v < 0 ? LEAVING : ARRIVING;
-  return '#' + end.map((c) => Math.round(255 + (c - 255) * t).toString(16).padStart(2, '0')).join('');
+  return '#' + end.map((c, i) => Math.round(HEAT_BASE[i] + (c - HEAT_BASE[i]) * t).toString(16).padStart(2, '0')).join('');
 }
 
 // Quadratic curve from the edge of circle 1 (centre a, radius ra) to the edge of circle 2, bent to the left.

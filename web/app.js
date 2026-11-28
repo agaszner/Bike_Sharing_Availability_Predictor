@@ -9,7 +9,7 @@ export {NETWORKS};
 const RISK_THRESHOLD = 0.5;
 const REFRESH_MS = 60000;
 const LATEST_URL = 'https://raw.githubusercontent.com/agaszner/Bike_Sharing_Availability_Predictor/data/latest/';
-const COLORS = {ok: '#2E9E5B', empty: '#E8590C', full: '#5F3DC4', off: '#868E96'};
+const COLORS = {ok: '#51CF66', empty: '#FF8A4C', full: '#B197FC', off: '#8E959C'}; // match the CSS --ok/--empty/--full/--off
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -40,6 +40,7 @@ const orNull = (p) => p.catch(() => null);
 // ---- Map ----
 const map = L.map('map', {preferCanvas: true, zoomAnimation: !REDUCED, fadeAnimation: !REDUCED,
   markerZoomAnimation: !REDUCED}).setView([city().lat, city().lon], 13);
+// CARTO dark_all now serves "API key required" tiles; OSM darkened in CSS (.leaflet-tile-pane) instead
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · '
@@ -47,6 +48,8 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 const renderer = L.canvas({padding: 0.5});
 const layer = L.layerGroup().addTo(map);
+map.createPane('pulses').style.zIndex = 390; // under the canvas markers (overlay pane, 400)
+const pulses = L.layerGroup().addTo(map); // alert rings, rebuilt with the markers
 const markers = new Map(); // station id -> circleMarker, current network only
 const halo = L.circleMarker([0, 0], {renderer, radius: 12, weight: 2, fill: false, interactive: false});
 
@@ -63,11 +66,12 @@ function tooltipNode(s) {
 
 function renderMarkers() {
   const seen = new Set();
+  pulses.clearLayers();
   for (const s of state.stations) {
     seen.add(s.id);
     let m = markers.get(s.id);
     if (!m) {
-      m = L.circleMarker([s.lat, s.lon], {renderer, radius: 6, weight: 1.5, color: '#fff', fillOpacity: 1})
+      m = L.circleMarker([s.lat, s.lon], {renderer, radius: 6, weight: 4, opacity: 0.35, fillOpacity: 1})
         .bindTooltip((l) => tooltipNode(l.station), {direction: 'top', offset: [0, -6]})
         .on('click', () => select(s.id))
         .addTo(layer);
@@ -76,7 +80,13 @@ function renderMarkers() {
       m.setLatLng([s.lat, s.lon]);
     }
     m.station = s;
-    m.setStyle({fillColor: COLORS[markerState(state.risks.get(s.id).risk, s.bikes)]});
+    const st = markerState(state.risks.get(s.id).risk, s.bikes);
+    m.setStyle({color: COLORS[st], fillColor: COLORS[st]});
+    if (st === 'empty' || st === 'full') {
+      L.marker([s.lat, s.lon], {pane: 'pulses', interactive: false, keyboard: false,
+        icon: L.divIcon({className: 'pulse-icon', html: `<span class="pulse ${st}"></span>`, iconSize: [0, 0]})})
+        .addTo(pulses);
+    }
   }
   for (const [id, m] of markers) {
     if (!seen.has(id)) { layer.removeLayer(m); markers.delete(id); }
@@ -192,8 +202,19 @@ function renderPanel() {
   renderPicker();
 }
 
+let shownUpdate = null;
 function renderStatus() {
   $('#status-text').textContent = statusText(state);
+  const dot = $('#live-dot');
+  dot.classList.toggle('off', state.failed || !state.updated);
+  if (state.updated && state.updated !== shownUpdate) {
+    shownUpdate = state.updated;
+    if (!REDUCED) {
+      dot.classList.remove('flash');
+      void dot.offsetWidth; // restart the animation
+      dot.classList.add('flash');
+    }
+  }
   $('#demo-badge').hidden = !DEMO;
   $('#demo-note').textContent = DEMO_NOTE;
   $('#demo-note').hidden = !DEMO;
@@ -254,6 +275,7 @@ function switchNetwork(network) {
   Object.assign(state, {network, stations: [], risks: new Map(), latest: null, weather: null, updated: null,
     failed: false, selected: null});
   layer.clearLayers();
+  pulses.clearLayers();
   markers.clear();
   map.setView([city().lat, city().lon], 13, {animate: false});
   render();
