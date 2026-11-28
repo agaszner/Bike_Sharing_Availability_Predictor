@@ -60,7 +60,8 @@ main { flex: 1; min-height: 0; }
 #map .leaflet-tile-pane, .flow-map .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(.6) contrast(1.2) saturate(.15);
 }
-.leaflet-bar a, .leaflet-bar a:hover { background: var(--surface); color: var(--ink); border-color: var(--surface-line); }
+.leaflet-bar a, .leaflet-bar a:hover, .leaflet-bar a:focus { background: var(--surface); color: var(--ink); border-color: var(--surface-line); }
+.leaflet-bar a.leaflet-disabled { background: var(--surface); color: var(--off); }
 .leaflet-bar { border-color: var(--surface-line) !important; }
 .leaflet-container .leaflet-control-attribution { background: rgba(11, 15, 20, .75); color: var(--muted); }
 .leaflet-control-attribution a { color: var(--ink); }
