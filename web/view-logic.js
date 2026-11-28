@@ -76,3 +76,12 @@ export function testWindowDays(w) {
   const s = span(w);
   return s && Math.max(1, Math.round((s.to - s.from) / DAY_MS));
 }
+
+const clockFmt = new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Budapest', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+export const clockText = (ms) => clockFmt.format(ms);
+
+// Index into newTimes of the snapshot shown at oldTimes[i]; when it is gone, the same index clamped to the new range.
+export function keepFrame(oldTimes, i, newTimes) {
+  const j = newTimes.indexOf(oldTimes[i]);
+  return j >= 0 ? j : Math.max(0, Math.min(i, newTimes.length - 1));
+}

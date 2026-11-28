@@ -7,6 +7,7 @@ import {explainStation} from './explain.js';
 import {mountFlows} from './flows.js';
 import {mountModel, mountTrack} from './model-view.js';
 import {mountIntro} from './intro.js';
+import {mountReplay} from './replay.js';
 import {mountTrip} from './trip.js';
 
 export {NETWORKS};
@@ -56,6 +57,15 @@ map.createPane('pulses').style.zIndex = 390; // under the canvas markers (overla
 const pulses = L.layerGroup().addTo(map); // alert rings, rebuilt with the markers
 const markers = new Map(); // station id -> circleMarker, current network only
 const halo = L.circleMarker([0, 0], {renderer, radius: 12, weight: 2, fill: false, interactive: false});
+let replayFrame = null; // the time machine's frame the markers show, null for live
+
+// What the map shows for a station: its entry in the replay frame (null if it had no data then), else live.
+const shown = (s) => (replayFrame ? replayFrame.get(s.id) ?? null
+  : {risk: state.risks.get(s.id)?.risk ?? UNKNOWN, bikes: s.bikes});
+const shownState = (s) => {
+  const f = shown(s);
+  return f ? markerState(f.risk, f.bikes) : 'off';
+};
 
 function tooltipNode(s) {
   const el = document.createElement('div');
@@ -63,14 +73,14 @@ function tooltipNode(s) {
   const name = document.createElement('strong');
   name.textContent = s.name;
   const info = document.createElement('span');
-  info.textContent = `${s.bikes} bikes · ${stateWords(state.risks.get(s.id)?.risk ?? UNKNOWN, s.bikes)}`;
+  const f = shown(s);
+  info.textContent = f ? `${f.bikes} bikes · ${stateWords(f.risk, f.bikes)}` : 'No data then';
   el.append(name, info);
   return el;
 }
 
 function renderMarkers() {
   const seen = new Set();
-  pulses.clearLayers();
   for (const s of state.stations) {
     seen.add(s.id);
     let m = markers.get(s.id);
@@ -88,23 +98,35 @@ function renderMarkers() {
       m.setLatLng([s.lat, s.lon]);
     }
     m.station = s;
-    const st = markerState(state.risks.get(s.id).risk, s.bikes);
-    m.setStyle({color: COLORS[st], fillColor: COLORS[st]});
-    if (st === 'empty' || st === 'full') {
-      L.marker([s.lat, s.lon], {pane: 'pulses', interactive: false, keyboard: false,
-        icon: L.divIcon({className: 'pulse-icon', html: `<span class="pulse ${st}"></span>`, iconSize: [0, 0]})})
-        .addTo(pulses);
-    }
   }
   for (const [id, m] of markers) {
     if (!seen.has(id)) { layer.removeLayer(m); markers.delete(id); }
   }
+  paint(replayFrame); // a live refresh keeps the replay's colours while it is open
+}
+
+// Colours every marker and rebuilds the alert rings from a replay frame, or from live risks for null.
+function paint(frame) {
+  replayFrame = frame;
+  pulses.clearLayers();
+  const phase = `animation-delay: -${Date.now() % 2000}ms`; // rebuilt rings keep pulsing in step, not restarting
+  for (const m of markers.values()) {
+    const s = m.station, st = shownState(s), faded = !shown(s); // faded: no data at that snapshot, a hollow grey ring
+    m.setStyle({color: COLORS[st], fillColor: COLORS[st], opacity: faded ? 0.8 : 0.35, fillOpacity: faded ? 0 : 1});
+    if (st === 'empty' || st === 'full') {
+      L.marker([s.lat, s.lon], {pane: 'pulses', interactive: false, keyboard: false,
+        icon: L.divIcon({className: 'pulse-icon', html: `<span class="pulse ${st}" style="${phase}"></span>`,
+          iconSize: [0, 0]})})
+        .addTo(pulses);
+    }
+  }
+  renderHalo();
 }
 
 function renderHalo() {
   const s = state.stations.find((x) => x.id === state.selected);
   if (!s) { halo.remove(); return; }
-  halo.setLatLng([s.lat, s.lon]).setStyle({color: COLORS[markerState(state.risks.get(s.id).risk, s.bikes)]});
+  halo.setLatLng([s.lat, s.lon]).setStyle({color: COLORS[shownState(s)]});
   if (!map.hasLayer(halo)) halo.addTo(map);
 }
 
@@ -260,6 +282,9 @@ trip = mountTrip($('#pane-trip'), {
   onPicking: (active) => setSheet(!active), // phones: get the sheet out of the way while picking
 });
 
+const replayBar = mountReplay($('#view-map .map-wrap'), {getState: () => state, paint,
+  onOpen: () => setSheet(false)}); // phones: the open sheet would cover the bar
+
 function renderTitle() {
   const s = state.stations.find((x) => x.id === state.selected);
   $('#sheet-title').textContent = tripTab() ? trip?.summary() ?? '' : s ? s.name : $('#hint').textContent;
@@ -315,6 +340,7 @@ function updateTrack() {
   }
   renderRiskList(); // the track strip
   mountTrack($('#view-model'), state);
+  replayBar.refresh();
 }
 
 function render() {
@@ -365,9 +391,11 @@ async function loadLive() {
 // ---- Routing ----
 function switchNetwork(network) {
   ++seq; // drop any in-flight response for the previous city
+  replayBar.close();
   Object.assign(state, {network, stations: [], risks: new Map(), latest: null, weather: null, updated: null,
     failed: false, selected: null, replay: null, track: null});
   trip.reset();
+  replayBar.refresh(); // hides the button until the new city's frames arrive
   layer.clearLayers();
   pulses.clearLayers();
   markers.clear();

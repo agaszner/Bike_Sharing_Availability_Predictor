@@ -47,6 +47,18 @@
           <li><span class="swatch full" aria-hidden="true"></span>May fill up within 30 min</li>
           <li><span class="swatch off" aria-hidden="true"></span>Empty or full now</li>
         </ul>
+        <button type="button" id="replay-open" class="replay-open glass" hidden>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2v2.6h2.6M8 5v3l2 1.5"/></svg>
+          Replay last 3 hours
+        </button>
+        <div id="replay" class="timebar replay glass" role="group" aria-label="Replay of the last 3 hours" hidden>
+          <button type="button" class="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor"></path></svg></button>
+          <div class="slider">
+            <p class="replay-note">Replay — map shows <strong class="replay-time"></strong>; the panel shows live data</p>
+            <input id="replay-range" type="range" min="0" step="1" aria-label="Replay time">
+          </div>
+          <button type="button" class="replay-close" aria-label="Close replay"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        </div>
       </div>
 
       <aside class="panel" aria-label="Station and trip">

@@ -20,8 +20,8 @@ const NO_DATA = 'Flow patterns appear after a few days of data collection.';
 const NOTE = 'From station bike-count changes between 10-minute snapshots. The feed has no trip records, so arrows show '
   + 'net imbalance between zones, not individual rides. Zones are k-means clusters of stations.';
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const PLAY_ICON = 'M5 3 L13 8 L5 13 Z';
-const PAUSE_ICON = 'M4 3 H7 V13 H4 Z M9 3 H12 V13 H9 Z';
+export const PLAY_ICON = 'M5 3 L13 8 L5 13 Z';
+export const PAUSE_ICON = 'M4 3 H7 V13 H4 Z M9 3 H12 V13 H9 Z';
 
 const ui = {state: null, dom: null, map: null, layer: null, network: null, fitted: false,
   hour: START_HOUR, day: 'weekday', timer: null};
