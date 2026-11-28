@@ -42,6 +42,9 @@ also has to show "AI in practice": that the model is honest, explainable and use
 - Data the browser already has: live CityBikes counts, Open-Meteo current weather, `latest/<network>.json` (the
   last 18 snapshots, about 3 hours, `[bikes, slots]` per station per snapshot, `null` when missing),
   `model.json`, `profiles.json`, `flows.json`.
+- The collector keeps running after 2026-12-03 until the homework is graded (the user's decision), so `latest/`
+  always holds the last 3 live hours. No stale-data mode is built; if `latest/` is missing, the features that
+  need it say "no recent history" and hide, as the sparkline does today.
 - Free third-party services only, each with a fallback when it fails.
 - Pure logic goes in modules with `node --test` tests, like `app-logic.js` and `view-logic.js`; DOM code stays
   thin.
@@ -82,7 +85,9 @@ appearing before stations run empty.
 - Intro overlay, shown once per browser session (`sessionStorage`) over the blurred live map:
   - title and one line on what the site does;
   - live counters that count up: stations online across the four cities, stations with an alert right now,
-    and "N× better than the baseline" (PR-AUC ratio from `model.json`);
+    and the PR-AUC ratio to the baseline over all cities for both targets, side by side and labelled ("6× better
+    than the baseline at spotting stations that run empty, 11× for filling up"), so neither the larger figure
+    nor a hand-picked city stands for the whole model (builder's call);
   - four city cards (click = open that city), and a "Show me the map" button. Esc closes it.
   - Counters that are not loaded yet show a placeholder, never a made-up number.
 - Header status keeps "Updated hh:mm · weather" and gains a small "Live" dot that blinks on each refresh.
@@ -96,8 +101,11 @@ appearing before stations run empty.
   - **Pick-up:** candidate stations within 800 m walking (straight line × 1.3, 5 km/h) of A with at least 1 bike
     now. Each gets the model's "runs empty" probability. Rank by walk time plus a penalty for risk; show the best
     one and up to two alternatives, each with walk minutes, bikes now and a plain risk label.
-  - **Drop-off:** candidates within 800 m of B. For docked networks they must have at least 1 free dock now and
-    are ranked by walk time plus "fills up" risk; Budapest (no real docks) ranks by walk time only and says why.
+  - **Drop-off:** candidates within 800 m of B. A station with docks (the profile's `dock` flag) must have at
+    least 1 free dock now and is ranked by walk time plus "fills up" risk. Stations without docks, and every
+    station of a network with no "fills up" test metrics in `model.json` (today Budapest and Bratislava, which
+    never had a station fill up in the data), rank by walk time only, and the panel says the model cannot judge
+    free docks there (builder's call: a "low" risk the model never validated would be false reassurance).
   - **Ride:** OSRM cycling route between the chosen pick-up and drop-off stations; time and distance; the route
     drawn on the map. Fallback: straight line × 1.3 at 15 km/h, labelled "estimate".
   - **Horizon honesty:** the drop-off risk covers 30 minutes from now. If walk + ride to B is longer, the panel
@@ -114,9 +122,13 @@ appearing before stations run empty.
   hourly weather barely changes in 3 hours), predict, and label the outcome from the later snapshots with the
   same rule as Python (`add_labels`: positive if 0 at any snapshot in (t, t+30 min]; no label with fewer than 2
   snapshots there).
-- Summary for the current city, last 3 hours: alerts raised, how many came true (precision), how many of the
-  stations that did run empty or fill up had an alert beforehand (recall), compared with the test-set numbers
-  from `model.json`. Small numbers are shown as counts ("4 of 21"), not percentages.
+- Counting unit (builder's call): one station at one snapshot, per target, exactly as the test-set metrics in
+  `model.json` count rows, so the comparison is like for like. Alerts use each target's own threshold, not the
+  map's combined state.
+- Summary for the current city, last 3 hours, per target: alerts raised (station-snapshots at or above the
+  threshold), how many came true (precision), and of the station-snapshots that did run empty or fill up, how
+  many had an alert (recall), next to the test-set precision and recall from `model.json`. Small numbers are
+  shown as counts ("4 of 21"), not percentages.
 - Shown as a "Did it come true?" card at the top of the Model view and as a one-line strip in the map panel.
 - A parity test: `backtest.js` labels on a fixture must equal Python's `add_labels` on the same snapshots.
 
