@@ -1,7 +1,8 @@
 // Page shell and Live map view: fetching, Leaflet markers, station panel, hash routing. Logic lives in app-logic.js.
 import {NETWORKS, parseHash, weatherFrom, stationsFrom, markerState, stateWords, topRisk, statusText, dockInfo,
   subtitle, sparkPaths, stationOptions, DEMO_NOTE, computeRiskMap, UNKNOWN, LATEST_URL,
-  RISK_THRESHOLD} from './app-logic.js';
+  RISK_THRESHOLD, riskInput} from './app-logic.js';
+import {explainStation} from './explain.js';
 import {mountFlows} from './flows.js';
 import {mountModel} from './model-view.js';
 import {mountIntro} from './intro.js';
@@ -132,6 +133,10 @@ function renderStation(s) {
   $('#st-message').hidden = !message;
   setRow($('#row-empty'), message ? null : risk.pEmpty);
   setRow($('#row-full'), message ? null : risk.pFull);
+  const why = explainStation(riskInput(s, netProfiles, history, state.weather, new Date(), RISK_THRESHOLD),
+    state.model, risk);
+  $('#st-why').hidden = why.length === 0;
+  $('#st-why ul').replaceChildren(...why.map(({text}) => Object.assign(document.createElement('li'), {textContent: text})));
 
   const now = Date.now();
   const paths = sparkPaths([...history, {t: now, bikes: s.bikes}], now, 320, 60);
