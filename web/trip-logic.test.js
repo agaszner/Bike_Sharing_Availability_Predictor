@@ -120,3 +120,12 @@ test('trip copy: chips, facts, ride line, notes, short names', () => {
   assert.equal(shortName('Oktogon, Terézváros, Budapest, Hungary'), 'Oktogon');
   for (const s of [USUAL_NOTE, CITY_NOTE]) assert.ok(!/%|\bwill\b/.test(s));
 });
+
+test('planDrops without a pick-up: from the point A itself, walk 0, straight ride', () => {
+  const st = [at('d1', 100), at('d2', 300)];
+  const a = {lat: P.lat - 2000 / M_PER_DEG_LAT, lon: P.lon}; // a point, not a station
+  const res = planDrops(P, {station: a, walkMin: 0}, st, risks({d1: {pFull: 0.01}, d2: {pFull: 0.01}}),
+    {d1: prof(), d2: prof()}, 0.08, true, NOW, (s) => estimateRide(a, s));
+  assert.equal(res.minutesAhead, Math.round(estimateRide(a, at('d1', 100)).minutes));
+  assert.deepEqual(res.drops.map((d) => [d.station.id, d.label, d.basis]), [['d1', 'low', 'model'], ['d2', 'low', 'model']]);
+});

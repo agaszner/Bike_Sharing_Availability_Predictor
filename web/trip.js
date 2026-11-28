@@ -141,15 +141,20 @@ export function mountTrip(root, {map, getState, onSelect, onChange = () => {}, o
   function plan(st) {
     const th = (t) => st.model?.targets?.[t]?.threshold ?? RISK_THRESHOLD;
     const picks = pickups(pts.a, st.stations, st.risks, th('empty'));
-    if (!pts.b || !picks.length) return {picks};
-    const pick = picks[0];
+    if (!pts.b) return {picks};
     const net = st.profiles?.[st.network];
     const validated = fullValidated(st.model, st.network);
-    const d = planDrops(pts.b, pick, st.stations, st.risks, net, th('full'), validated, new Date(),
-      (s) => routes.get(key(pick.station, s)) || estimateRide(pick.station, s));
-    if (d.end && !routes.has(key(pick.station, d.end))) requestRoute(pick.station, d.end);
     // as dockInfo in app-logic.js: the profile's dock flag, else a physical station reporting slots
     const docked = (s) => (net?.[s.id] ? Boolean(net[s.id].dock) : !s.virtual && s.slots != null);
+    const drops = (pick, rideTo) => planDrops(pts.b, pick, st.stations, st.risks, net, th('full'), validated, new Date(), rideTo);
+    if (!picks.length) {
+      // no bike near A: still list the drop-offs near B, timed by a straight ride from A; no route, no ride block
+      const d = drops({station: pts.a, walkMin: 0}, (s) => estimateRide(pts.a, s));
+      return {picks, validated, docked, drops: d.drops, minutesAhead: d.minutesAhead, ride: null, end: null};
+    }
+    const pick = picks[0];
+    const d = drops(pick, (s) => routes.get(key(pick.station, s)) || estimateRide(pick.station, s));
+    if (d.end && !routes.has(key(pick.station, d.end))) requestRoute(pick.station, d.end);
     return {picks, pick: pick.station, validated, docked, ...d};
   }
 
