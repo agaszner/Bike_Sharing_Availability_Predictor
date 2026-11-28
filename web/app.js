@@ -301,12 +301,20 @@ function select(id) {
 }
 
 // ---- Data ----
-// Once per live load (and when the model arrives): Task 11's time machine reads state.replay.
+// Once per live load (and when the model arrives), after the map has painted: Task 11's time machine reads
+// state.replay. A malformed history file degrades to "Not enough recent snapshots yet", never a frozen map.
 function updateTrack() {
   if (!state.loaded) return;
-  state.replay = replay(state.latest, state.stations, state.profiles?.[state.network], state.model, state.weather,
-    RISK_THRESHOLD);
-  state.track = trackRecord(state.replay, state.latest, state.model);
+  try {
+    state.replay = replay(state.latest, state.stations, state.profiles?.[state.network], state.model, state.weather,
+      RISK_THRESHOLD);
+    state.track = trackRecord(state.replay, state.latest, state.model);
+  } catch {
+    state.replay = {times: [], frames: []};
+    state.track = {empty: null, full: null};
+  }
+  renderRiskList(); // the track strip
+  mountTrack($('#view-model'), state);
 }
 
 function render() {
@@ -350,9 +358,8 @@ async function loadLive() {
     return;
   }
   Object.assign(state, {stations, weather, latest, updated: new Date(), failed: false});
-  updateTrack();
   render();
-  mountTrack($('#view-model'), state);
+  updateTrack();
 }
 
 // ---- Routing ----
@@ -403,8 +410,8 @@ setInterval(loadLive, REFRESH_MS);
 const staticReady = loadStatic();
 staticReady.then(() => {
   if (state.stations.length) {
-    updateTrack();
     render();
+    updateTrack();
   }
   notify(); // views that registered before model/profiles/flows arrived
 });
