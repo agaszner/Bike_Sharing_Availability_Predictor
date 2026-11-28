@@ -1,14 +1,14 @@
 // Page shell and Live map view: fetching, Leaflet markers, station panel, hash routing. Logic lives in app-logic.js.
 import {NETWORKS, parseHash, weatherFrom, stationsFrom, markerState, stateWords, topRisk, statusText, dockInfo,
-  subtitle, sparkPaths, stationOptions, DEMO_NOTE, computeRiskMap, UNKNOWN} from './app-logic.js';
+  subtitle, sparkPaths, stationOptions, DEMO_NOTE, computeRiskMap, UNKNOWN, LATEST_URL,
+  RISK_THRESHOLD} from './app-logic.js';
 import {mountFlows} from './flows.js';
 import {mountModel} from './model-view.js';
+import {mountIntro} from './intro.js';
 
 export {NETWORKS};
 
-const RISK_THRESHOLD = 0.5;
 const REFRESH_MS = 60000;
-const LATEST_URL = 'https://raw.githubusercontent.com/agaszner/Bike_Sharing_Availability_Predictor/data/latest/';
 const COLORS = {ok: '#51CF66', empty: '#FF8A4C', full: '#B197FC', off: '#8E959C'}; // match the CSS --ok/--empty/--full/--off
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -309,7 +309,16 @@ onViewChange((s) => mountModel($('#view-model'), s));
 renderStatus();
 loadLive();
 setInterval(loadLive, REFRESH_MS);
-loadStatic().then(() => {
+const staticReady = loadStatic();
+staticReady.then(() => {
   if (state.stations.length) render();
   notify(); // views that registered before model/profiles/flows arrived
+});
+// shown at once; its alert counter waits for the model and profiles the map is loading anyway
+mountIntro($('#intro'), {
+  model: staticReady.then(() => state.model), profiles: staticReady.then(() => state.profiles), demo: DEMO,
+  onPick: (network) => {
+    location.hash = `${network}/map`;
+    route(); // now, not on hashchange, so the map is visible before the intro focuses it
+  },
 });

@@ -217,6 +217,33 @@ main { flex: 1; min-height: 0; }
 .mtable th:first-child { padding-left: 0; text-align: left; }
 .mtable td { font-variant-numeric: tabular-nums; }
 
+/* Intro */
+.blurred { filter: blur(4px); transition: filter .4s; }
+.intro {
+  position: fixed; inset: 0; z-index: 2000; display: grid; grid-template-columns: minmax(0, 560px);
+  justify-content: center; align-content: safe center; overflow-y: auto;
+  padding: 16px; background: rgba(11, 15, 20, .55);
+}
+.intro-card { padding: 32px; border-radius: 16px; animation: rise .5s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+.intro-card h2 { font-size: 24px; font-weight: 700; }
+.intro .lede { margin-top: 10px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.counters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+.counter { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 10px; background: var(--raise); }
+.counter .num { font-size: 36px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.counter.online .num { color: var(--accent); } .counter.alerts .num { color: var(--empty); }
+.counter .label { color: var(--muted); font-size: 12px; }
+.ratio { margin-top: 12px; padding: 10px 14px; border-left: 3px solid var(--accent); border-radius: 4px; background: var(--raise); }
+.intro .demo-note { margin: 12px 0 0; }
+.intro .pick { margin-top: 24px; font-size: 12px; }
+.intro-cities { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.intro-cities button {
+  padding: 10px 8px; border: 1px solid var(--surface-line); border-radius: 10px; background: var(--raise); font-weight: 600;
+}
+.intro-cities button:hover { border-color: var(--accent); }
+.go { width: 100%; margin-top: 16px; padding: 12px; border-radius: 10px; background: var(--accent); color: var(--bg); font-size: 15px; font-weight: 700; }
+.go:hover { filter: brightness(1.1); }
+
 @media (max-width: 799px) {
   html, body { height: auto; }
   .top { padding: 10px 16px; gap: 10px 16px; }
@@ -231,6 +258,9 @@ main { flex: 1; min-height: 0; }
   .slider { order: 3; flex-basis: 100%; }
   .seg { margin-left: auto; }
   .model-page { padding: 20px 16px; }
+  .intro-card { padding: 20px; }
+  .counter .num { font-size: 28px; }
+  .intro-cities { grid-template-columns: 1fr 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

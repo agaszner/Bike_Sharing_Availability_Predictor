@@ -12,6 +12,8 @@ export const NETWORKS = [
   {id: 'slovnaft-bajk', name: 'Bratislava', lat: 48.1486, lon: 17.1077},
 ];
 export const VIEWS = ['map', 'flows', 'model'];
+export const RISK_THRESHOLD = 0.5; // fallback when the model carries no tuned threshold
+export const LATEST_URL = 'https://raw.githubusercontent.com/agaszner/Bike_Sharing_Availability_Predictor/data/latest/';
 export const DEMO_NOTE = 'Synthetic demo data — these numbers are not real results.';
 
 export function parseHash(hash) {
@@ -85,6 +87,13 @@ export function baselineRatios(model) {
     return Math.round(m.pr_auc / m.pr_auc_baseline * 10) / 10;
   };
   return {empty: ratio('empty'), full: ratio('full')};
+}
+
+// Intro copy: both targets side by side, so neither figure stands for the whole model alone.
+export function ratioText({empty, full}) {
+  if (empty == null) return full == null ? null : `${full}× better than the baseline at spotting stations that fill up`;
+  const text = `${empty}× better than the baseline at spotting stations that run empty`;
+  return full == null ? text : `${text} · ${full}× for filling up`;
 }
 
 export function markerState(risk, bikes) {

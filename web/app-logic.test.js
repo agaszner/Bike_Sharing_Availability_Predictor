@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {stationRisk} from './predict.js';
 import {NETWORKS, parseHash, weatherFrom, stationsFrom, historyFromLatest, riskInput, markerState, stateWords,
   topRisk, statusText, dockInfo, subtitle, sparkPaths, stationOptions, computeRiskMap, countAlerts, baselineRatios,
-  UNKNOWN} from './app-logic.js';
+  ratioText, UNKNOWN} from './app-logic.js';
 
 const synth = JSON.parse(fs.readFileSync(new URL('./predict.fixture.json', import.meta.url), 'utf8'));
 const MIN = 60000;
@@ -169,4 +169,12 @@ test('baselineRatios: PR-AUC over its baseline, null when untrained, missing or 
   assert.deepEqual(baselineRatios(model), {empty: 6, full: null});
   model.metrics.all.empty.pr_auc_baseline = 0;
   assert.deepEqual(baselineRatios(model), {empty: null, full: null});
+});
+
+test('ratioText: both ratios side by side, one alone, null when neither is known', () => {
+  assert.equal(ratioText({empty: 6, full: 11.2}),
+    '6× better than the baseline at spotting stations that run empty · 11.2× for filling up');
+  assert.equal(ratioText({empty: 6, full: null}), '6× better than the baseline at spotting stations that run empty');
+  assert.equal(ratioText({empty: null, full: 3}), '3× better than the baseline at spotting stations that fill up');
+  assert.equal(ratioText({empty: null, full: null}), null);
 });
