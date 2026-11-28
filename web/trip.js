@@ -19,9 +19,10 @@ export function mountTrip(root, {map, getState, onSelect, onChange = () => {}, o
   let fit = false; // fit the map to the plan once per new A or B
   const routes = new Map(); // "pickId>dropId" -> route, null while pending, false when routing failed
 
-  map.createPane('trip').style.zIndex = 380; // under the station canvas (overlay pane, 400)
+  // over the station canvas (overlay pane, 400) so the route stays visible; clicks pass through to the stations
+  map.createPane('trip').style.zIndex = 450;
   map.getPane('trip').style.pointerEvents = 'none';
-  const svg = L.svg({pane: 'trip'}); // own renderer: a second canvas would sit over the markers and eat clicks
+  const svg = L.svg({pane: 'trip'}); // own SVG renderer: a second canvas would catch the station clicks
   const lines = L.layerGroup().addTo(map);
   const pins = L.layerGroup().addTo(map);
 
@@ -239,7 +240,7 @@ export function mountTrip(root, {map, getState, onSelect, onChange = () => {}, o
     const panel = root.closest('.panel');
     const over = getComputedStyle(panel).position === 'fixed' && panel.classList.contains('open')
       ? Math.max(0, map.getContainer().getBoundingClientRect().bottom - panel.getBoundingClientRect().top) : 0;
-    return {paddingTopLeft: [40, 40], paddingBottomRight: [40, 40 + over]};
+    return {paddingTopLeft: [24, 24], paddingBottomRight: [24, 24 + over]};
   }
 
   render();
