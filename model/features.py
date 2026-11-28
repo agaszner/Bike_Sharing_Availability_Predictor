@@ -3,11 +3,14 @@ import numpy as np
 import pandas as pd
 
 FEATURES = ["bikes", "slots", "cap", "fill", "d10", "d30", "hour_sin", "hour_cos", "is_weekend", "base",
-            "temp", "precip", "wind"]
+            "temp", "precip", "wind", "drift", "stock", "dock_stock"]
 TZ = "Europe/Budapest"
 LABELS = {"empty": "empty_30", "full": "full_30"}
 WEATHER = ["temp", "precip", "wind"]
 HORIZON = pd.Timedelta(minutes=30)
+ACTIVITY = ("drift", "turnover")      # per station and local hour: mean signed / absolute bike change per minute
+MAX_STEP = pd.Timedelta(minutes=20)   # snapshot pairs further apart are not one step
+TURNOVER_MIN = 0.01                   # bikes per minute; floor so that a quiet station's stock stays finite
 
 
 def _cum(x):
@@ -57,10 +60,12 @@ def add_lags(df):
 
 
 def build_profiles(train_df, stations_df):
-    """Per network: `_default` hourly target rates, and per station cap, dock and hourly rates (gaps → default).
-    cap and dock use all training rows; a station missing from `stations_df` counts as virtual. A target's rates
-    are the mean label at that local hour over the rows eligible for it (Decision 3): "empty" → bikes > 0;
-    "full" → dock station with slots > 0."""
+    """Per network: `_default` hourly target rates and activity, and per station cap, dock, hourly rates and
+    hourly activity (gaps → default). cap and dock use all training rows; a station missing from `stations_df`
+    counts as virtual. A target's rates are the mean label at that local hour over the rows eligible for it
+    (Decision 3): "empty" → bikes > 0; "full" → dock station with slots > 0. Activity: for consecutive snapshots of
+    a station at most MAX_STEP apart, the bike change per minute, assigned to the later snapshot's local hour;
+    `drift` is its mean, `turnover` the mean of its absolute value (rounded to 5 decimals)."""
     t = train_df.assign(hour=train_df.ts.dt.tz_convert(TZ).dt.hour,
                         cap=train_df.bikes + train_df.slots.fillna(0), nan_slots=train_df.slots.isna())
     st = t.groupby(["network", "station_id"]).agg(cap=("cap", "max"), nan_slots=("nan_slots", "any"))
@@ -70,52 +75,78 @@ def build_profiles(train_df, stations_df):
     t["empty_30"] = t.empty_30.where((t.bikes > 0).to_numpy())
     t["full_30"] = t.full_30.where(dock_row & (t.slots > 0).to_numpy())
 
+    s = t.sort_values(["network", "station_id", "ts"])
+    g = s.groupby(["network", "station_id"], sort=False)
+    minutes = g.ts.diff() / pd.Timedelta(minutes=1)
+    ok = (minutes <= MAX_STEP / pd.Timedelta(minutes=1)).to_numpy()        # a station's first row: NaN → False
+    step = (g.bikes.diff() / minutes)[ok]
+    s = s[ok].assign(drift=step, turnover=step.abs())
+
     cols = list(LABELS.values())
     rate = t.groupby(["network", "station_id", "hour"])[cols].mean()
-    net_hour = t.groupby(["network", "hour"])[cols].mean()
-    net_all = t.groupby("network")[cols].mean()
+    act = s.groupby(["network", "station_id", "hour"])[list(ACTIVITY)].mean().round(5)
+    act_st = {k: v.droplevel([0, 1]) for k, v in act.groupby(level=[0, 1])}
+    net_hour = t.groupby(["network", "hour"])[cols].mean().join(
+        s.groupby(["network", "hour"])[list(ACTIVITY)].mean().round(5))
+    net_all = t.groupby("network")[cols].mean().join(s.groupby("network")[list(ACTIVITY)].mean().round(5))
+    hourly = {**LABELS, **{a: a for a in ACTIVITY}}
     out = {}
     for net in net_all.index:
         out[net] = {"_default": {
             name: net_hour.loc[net][col].reindex(range(24)).fillna(net_all.loc[net, col]).fillna(0.0).tolist()
-            for name, col in LABELS.items()}}
+            for name, col in hourly.items()}}
+    empty_act = pd.DataFrame(columns=list(ACTIVITY), dtype=float)
     for (net, sid), row in st.iterrows():
-        r = rate.loc[(net, sid)]
+        r = rate.loc[(net, sid)].join(act_st.get((net, sid), empty_act), how="left")
         default = out[net]["_default"]
         out[net][sid] = {
             "cap": int(max(1, row.cap)),
             "dock": bool(row.dock),
             **{name: r[col].reindex(range(24)).fillna(pd.Series(default[name])).tolist()
-               for name, col in LABELS.items()},
+               for name, col in hourly.items()},
         }
     return out
 
 
-def oof_base(df, stations_df, X, target, k=4):
-    """`base` for the rows of X (built from `df`), taken from profiles of the other local days only: days are dealt
-    into k interleaved folds and a row's rate comes from the folds it is not in. In-sample rates contain the row's
-    own label (target leakage): the model learnt to trust `base` far too much and was overconfident on test days.
-    Fewer than 2 days → X.base unchanged. A network missing from the other folds keeps X.base."""
+def profile_features(bikes, slots, src, hour, target):
+    """The profile-derived features: `base`, `drift`, `stock` and `dock_stock`. `src` holds one profile per row
+    (a station's, or its network's `_default`), `hour` the local hour. stock = log(1 + bikes / turnover): about how
+    many minutes the bikes last at the station's usual activity; dock_stock is the same for free docks."""
+    h = hour.astype(int)
+    base, drift, turnover = (np.array([p[key][i] for p, i in zip(src, h)], float) for key in (target, *ACTIVITY))
+    turnover = np.maximum(turnover, TURNOVER_MIN)
+    return {"base": base, "drift": drift, "stock": np.log1p(bikes / turnover), "dock_stock": np.log1p(slots / turnover)}
+
+
+def oof_profile_features(df, stations_df, X, target, k=4):
+    """X (built from `df`) with its profile-derived features recomputed from profiles of the other local days only:
+    days are dealt into k interleaved folds and a row's profile comes from the folds it is not in. In-sample rates
+    contain the row's own label (target leakage): the model learnt to trust `base` far too much and was
+    overconfident on test days; activity of the row's own hour would also show the change it has to predict.
+    Fewer than 2 days → X unchanged. Rows of a network missing from the other folds keep their values."""
     day = df.ts.dt.tz_convert(TZ).dt.date
     days = sorted(day.unique())
     k = min(k, len(days))
-    base = X.base.copy()
+    X = X.copy()
     if k < 2:
-        return base
-    fold = day.map({d: i % k for i, d in enumerate(days)})
+        return X
+    fold_df = day.map({d: i % k for i, d in enumerate(days)})
+    fold = fold_df.loc[X.index].to_numpy()
     rows = df.loc[X.index]
     hour = rows.ts.dt.tz_convert(TZ).dt.hour.to_numpy()
     for f in range(k):
-        p = build_profiles(df[fold != f], stations_df)
-        mine = (fold.loc[X.index] == f).to_numpy()
-        base[mine] = [p[n].get(s, p[n]["_default"])[target][h] if n in p else b
-                      for n, s, h, b in zip(rows.network[mine], rows.station_id[mine], hour[mine], base[mine])]
-    return base
+        p = build_profiles(df[fold_df != f], stations_df)
+        mine = (fold == f) & rows.network.isin(list(p)).to_numpy()
+        src = [p[n].get(s, p[n]["_default"]) for n, s in zip(rows.network[mine], rows.station_id[mine])]
+        for col, v in profile_features(X.bikes[mine].to_numpy(), X.slots[mine].to_numpy(), src, hour[mine],
+                                       target).items():
+            X.loc[mine, col] = v
+    return X
 
 
 def build_matrix(df, weather_df, profiles, target):
     """Rows eligible for `target` ("empty": bikes > 0; "full": dock station with slots > 0) with a label.
-    Unknown stations: cap = max(1, bikes + slots), base from `_default`, not dock.
+    Unknown stations: cap = max(1, bikes + slots), base and activity from `_default`, not dock.
     Missing weather (no reading within 60 min before) → median of `weather_df`, or 0 if it has none."""
     label = LABELS[target]
     prof = [profiles[n].get(s) for n, s in zip(df.network, df.station_id)]
@@ -127,8 +158,7 @@ def build_matrix(df, weather_df, profiles, target):
     hour = (local.dt.hour + local.dt.minute / 60).to_numpy(float)
     bikes, slots = d.bikes.to_numpy(float), d.slots.fillna(0).to_numpy(float)
     cap = np.array([p["cap"] if p else max(1.0, b + s) for p, b, s in zip(prof, bikes, slots)], float)
-    base = np.array([(p or profiles[n]["_default"])[target][int(h)] for p, n, h in zip(prof, d.network, hour)],
-                    float)
+    src = [p or profiles[n]["_default"] for p, n in zip(prof, d.network)]
 
     left = pd.DataFrame({"ts": d.ts.dt.as_unit("ns").array, "network": d.network.astype(str).array,
                          "_pos": np.arange(len(d))}).sort_values("ts")
@@ -141,7 +171,8 @@ def build_matrix(df, weather_df, profiles, target):
         "bikes": bikes, "slots": slots, "cap": cap, "fill": np.clip(bikes / cap, 0, 1),
         "d10": d.d10.to_numpy(float), "d30": d.d30.to_numpy(float),
         "hour_sin": np.sin(2 * np.pi * hour / 24), "hour_cos": np.cos(2 * np.pi * hour / 24),
-        "is_weekend": (local.dt.day_of_week >= 5).to_numpy(float), "base": base,
+        "is_weekend": (local.dt.day_of_week >= 5).to_numpy(float),
+        **profile_features(bikes, slots, src, hour, target),
         **{c: m[c].fillna(med[c]).to_numpy(float) for c in WEATHER},
     }, index=d.index)[FEATURES]
     return X, d[label]

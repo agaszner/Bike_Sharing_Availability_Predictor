@@ -26,6 +26,8 @@ test('predict matches Python on every fixture row', () => {
   }
 });
 test('predict returns null for an untrained target', () => assert.equal(predict(null, [1]), null));
+test('predict returns null when the model has another feature count', () =>
+  assert.equal(predict({intercept: 0, coef: [1], mean: [0], std: [1]}, [1, 2]), null));
 test('localParts uses Budapest time across DST', () => {
   assert.equal(localParts(new Date('2026-11-14T07:30:00Z')).hour, 8.5);      // CET, Saturday
   assert.equal(localParts(new Date('2026-11-14T07:30:00Z')).isWeekend, true);
@@ -51,10 +53,12 @@ test('lagDelta window bounds and tie rule match Python _lag', () => {
   assert.equal(lagDelta([at(46, 1), at(4, 2)], now, 5, 20, 45, 30, true), 0);
 });
 test('features: unknown station falls back to defaults and live capacity', () => {
-  const x = features({bikes: 3, slots: null, profile: undefined, defaults: {empty: Array(24).fill(0.2), full: Array(24).fill(0)},
+  const defaults = {empty: Array(24).fill(0.2), full: Array(24).fill(0), drift: Array(24).fill(-0.1),
+    turnover: Array(24).fill(0)};
+  const x = features({bikes: 3, slots: null, profile: undefined, defaults,
     targetName: 'empty', history: [], weather: {temp: 9, precip: 0, wind: 4}, now: new Date('2026-11-16T07:00:00Z')});
-  assert.equal(x.length, 13);
-  assert.deepEqual([x[0], x[1], x[2], x[3], x[9]], [3, 0, 3, 1, 0.2]);
+  assert.equal(x.length, FEATURES.length);
+  assert.deepEqual([x[0], x[1], x[2], x[3], x[9], x[13], x[14], x[15]], [3, 0, 3, 1, 0.2, -0.1, Math.log1p(300), 0]);
 });
 test('stationRisk states', () => {
   assert.equal(stationRisk({...base, bikes: 0}, model).state, 'off');
@@ -123,7 +127,7 @@ test('features match build_matrix on every synthetic case', () => {
   for (const name of ['empty', 'full']) {
     synth.cases[name].forEach((c, i) => {
       const x = features(caseInput(c, name));
-      assert.equal(x.length, 13);
+      assert.equal(x.length, FEATURES.length);
       FEATURES.forEach((f, j) =>
         assert.ok(Math.abs(x[j] - c.x[j]) < 1e-9, `${name} case ${i} (${c.station_id} ${c.now}) ${f}: ${x[j]} vs ${c.x[j]}`));
     });

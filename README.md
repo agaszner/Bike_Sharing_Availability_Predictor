@@ -170,10 +170,10 @@ web/model.json (scaler + coefficients + metrics), web/profiles.json, web/flows.j
    │  committed to main, deployed by pages.yml to GitHub Pages
    ▼
 browser: live counts (CityBikes) + live weather (Open-Meteo) + recent history (latest/ from the data branch)
-         → the same 13 features → logistic regression → probability per station
+         → the same 16 features → logistic regression → probability per station
 ```
 
-There is no server: per target, the model is 13 coefficients, an intercept and the scaler's means and standard
+There is no server: per target, the model is 16 coefficients, an intercept and the scaler's means and standard
 deviations, and the browser computes the prediction itself (`web/predict.js`).
 
 ### Label
@@ -185,7 +185,7 @@ the row has no label and is not used; `full_30` also has no label if any free-do
 
 ### Features
 
-The model sees 13 numbers per station and moment (`FEATURES` in `model/features.py`, mirrored in `web/predict.js`):
+The model sees 16 numbers per station and moment (`FEATURES` in `model/features.py`, mirrored in `web/predict.js`):
 
 1. `bikes`: bikes at the station now.
 2. `slots`: free docks now (0 when the feed gives none).
@@ -201,12 +201,23 @@ The model sees 13 numbers per station and moment (`FEATURES` in `model/features.
 9. `is_weekend`: 1 on Saturday and Sunday (local time).
 10. `base`: the station's usual rate of this outcome at this local hour (see Baseline). For training rows it is
     computed out-of-fold: the training days are dealt into 4 interleaved folds, and a row's rate comes only from
-    the other folds' days (`oof_base` in `model/features.py`). The in-sample rate contains the row's own label. With
+    the other folds' days (`oof_profile_features` in `model/features.py`; features 14–16 are computed
+    the same way). The in-sample rate contains the row's own label. With
     it, the model put far too much weight on `base`: test rows it scored around 0.98 ran empty only 8 % of the
     time, and its Brier score was worse than the baseline's.
 11. `temp`, 12. `precip`, 13. `wind`: temperature, precipitation and wind speed from Open-Meteo. In training, the
     latest reading for the city at or before *t*, if it is at most 60 minutes old, otherwise the median of all
     readings. In the browser, the current reading; if the weather request fails, the model's mean for that feature.
+14. `drift`: the station's usual bike change per minute at this local hour. For every pair of consecutive snapshots
+    of a station at most 20 minutes apart, the change in bikes divided by the minutes between them, assigned to the
+    later snapshot's local hour and averaged per station and hour (gaps fall back to the city's average at that
+    hour, as for `base`).
+15. `stock`: log(1 + bikes / turnover), where turnover is the same average of the absolute change (at least 0.01
+    bikes per minute). It is roughly how many minutes the bikes last at the station's usual activity: 3 bikes at a
+    quiet station are safe, 3 bikes at a busy one are not.
+16. `dock_stock`: the same for free docks.
+
+Like the Flows, turnover counts every change in the bike count, so bikes moved by rebalancing trucks are included.
 
 ### Only "transition" rows
 
@@ -258,6 +269,28 @@ The deployed model is a `StandardScaler` + `LogisticRegression` pipeline. Its sc
 coefficients and intercept are exported to `web/model.json`, which is all the browser needs. A
 `HistGradientBoostingClassifier` is trained on the same rows only as an offline comparison; its PR-AUC appears in the
 Model view, but it is not deployed, because a tree ensemble cannot be evaluated in the browser without much more code.
+With the activity features (14–16), the logistic regression beats gradient boosting on both targets, so
+nothing is lost by deploying it.
+
+### What improved the model
+
+Both steps were measured on the same collected data (test window 2026-11-25 10:00 to 2026-11-28 14:40 UTC), with
+the alert threshold tuned on the training rows each time. The PR-AUC baseline is 0.021 for "runs empty" and
+0.017 for "fills up".
+
+| Version | PR-AUC empty | PR-AUC full | Brier empty | Brier full | Precision / recall empty | Precision / recall full |
+|---|---|---|---|---|---|---|
+| In-sample `base` (before) | 0.069 | 0.101 | 0.0071 (baseline 0.0070) | 0.0073 | — | — |
+| Out-of-fold `base` | 0.080 | 0.145 | 0.0059 | 0.0060 | 0.13 / 0.20 | 0.15 / 0.38 |
+| + activity features | 0.127 | 0.195 | 0.0057 | 0.0058 | 0.17 / 0.25 | 0.19 / 0.44 |
+
+The first row is from a slightly earlier copy of the data (test window from 2026-11-25 06:40), so it is only
+roughly comparable; the in-sample model had no tuned threshold. I chose the activity features by comparing
+candidate sets on the test window, so that window slightly favours them. To check that the gain is not an artefact
+of one window, I repeated the comparison with the data cut 3 and 6 days earlier. PR-AUC went from 0.108 to 0.159
+and from 0.096 to 0.123 for "runs empty", and from 0.189 to 0.235 and from 0.172 to 0.237 for "fills up".
+Candidates that added nothing on top of these: 1 / (bikes + 1) and 1 / (free docks + 1), the naive extrapolation
+bikes + `d30`, and the expected bike count in 30 minutes from `drift`.
 
 ### Browser/Python parity
 

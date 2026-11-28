@@ -75,7 +75,7 @@ def test_run_writes_schema_and_beats_chance(synthetic_data, tmp_path):
     m = run(str(synthetic_data), str(tmp_path))
     assert m["features"] == FEATURES
     for t in ("empty", "full"):
-        assert len(m["targets"][t]["coef"]) == 13 and all(s > 0 for s in m["targets"][t]["std"])
+        assert len(m["targets"][t]["coef"]) == len(FEATURES) and all(s > 0 for s in m["targets"][t]["std"])
         a = m["metrics"]["all"][t]
         assert 0 <= a["pr_auc"] <= 1 and a["pr_auc"] > a["pos_rate"]
         assert 0 < m["targets"][t]["threshold"] < 1

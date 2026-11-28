@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pandas as pd
 
-from model.features import FEATURES, add_labels, add_lags, build_matrix, build_profiles, oof_base
+from model.features import FEATURES, add_labels, add_lags, build_matrix, build_profiles, oof_profile_features
 
 T0 = pd.Timestamp("2026-11-16 07:00", tz="UTC")
 
@@ -113,16 +113,34 @@ def test_station_missing_from_station_list_is_not_dock():
     assert len(X) == 0
 
 
-def test_oof_base_never_uses_the_rows_own_day():
+def test_oof_profile_features_never_use_the_rows_own_day():
     minutes = [0, 10, 20, 30, 40, 50]
     df = add_lags(add_labels(pd.concat([
         snap(minutes, [1, 0, 1, 1, 1, 1], slots=[5] * 6),                  # day 1, 08:00 local: empty rate 1/3
-        snap([1440 + m for m in minutes], [2] * 6, slots=[4] * 6),          # day 2, same hour: never empty
+        snap([1440 + m for m in minutes], [2] * 6, slots=[4] * 6),          # day 2, same hour: never empty, no change
     ], ignore_index=True)))
     st = stations_df(s=False)
     X, _ = build_matrix(df, weather_df(), build_profiles(df, st), "empty")
     assert np.allclose(X.base, 1 / 7)                   # in-sample: 1 positive in 3 + 4 labelled rows
-    base = oof_base(df, st, X, "empty")
-    day1 = df.ts.loc[X.index] < T0 + pd.Timedelta(days=1)
-    assert np.allclose(base[day1], 0.0) and np.allclose(base[~day1], 1 / 3)
-    assert base.index.equals(X.index)
+    oof = oof_profile_features(df, st, X, "empty")
+    day1 = (df.ts.loc[X.index] < T0 + pd.Timedelta(days=1)).to_numpy()
+    assert np.allclose(oof.base[day1], 0.0) and np.allclose(oof.base[~day1], 1 / 3)
+    # day 1 steps: -1, +1, 0, 0, 0 bikes per 10 min -> turnover 0.04/min, drift 0; day 2: turnover 0 -> floor 0.01
+    assert np.allclose(oof.drift, 0.0)
+    assert np.allclose(oof.stock[day1], np.log1p(oof.bikes[day1] / 0.01))
+    assert np.allclose(oof.stock[~day1], np.log1p(oof.bikes[~day1] / 0.04))
+    assert np.allclose(oof.dock_stock[~day1], np.log1p(oof.slots[~day1] / 0.04))
+    assert oof.index.equals(X.index) and list(oof.columns) == FEATURES
+    assert (oof.drop(columns=["base", "drift", "stock", "dock_stock"]) == X.drop(
+        columns=["base", "drift", "stock", "dock_stock"])).all().all()
+
+
+def test_profile_activity_ignores_gaps_and_falls_back_to_default():
+    train = add_labels(pd.concat([
+        snap([0, 10, 50], [5, 3, 9], slots=[1, 3, 0], station="a"),           # the 40-minute gap is not a step
+        snap([0, 10], [2, 2], slots=[1, 1], station="b"),
+    ]))
+    p = build_profiles(train, stations_df(a=False, b=False))["n"]
+    assert p["a"]["drift"][8] == -0.2 and p["a"]["turnover"][8] == 0.2
+    assert p["b"]["turnover"][8] == 0.0
+    assert p["_default"]["turnover"][8] == 0.1 and p["a"]["turnover"][3] == p["_default"]["turnover"][3]

@@ -1,11 +1,13 @@
 // Browser mirror of model/features.py (features) and the exported logistic regression (predict). Pure: no DOM/fetch.
 
 const MIN = 60000;
+const TURNOVER_MIN = 0.01;  // features.TURNOVER_MIN
 const fmt = new Intl.DateTimeFormat('en-GB',
   {timeZone: 'Europe/Budapest', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'});
 
+// null for a model file whose feature count differs from x (e.g. a model.json older than this code).
 export function predict(target, x) {
-  if (!target) return null;
+  if (!target || target.coef.length !== x.length) return null;
   let z = target.intercept;
   for (let i = 0; i < x.length; i++) z += target.coef[i] * (x[i] - target.mean[i]) / target.std[i];
   return 1 / (1 + Math.exp(-z));
@@ -35,12 +37,15 @@ export function features({bikes, slots, profile, defaults, targetName, history, 
   const s = slots ?? 0;
   const cap = profile ? profile.cap : Math.max(1, bikes + s);
   const a = 2 * Math.PI * hour / 24;
+  const src = profile ?? defaults, h = Math.floor(hour);
+  const turnover = Math.max(src.turnover[h], TURNOVER_MIN);
   return [
     bikes, s, cap, Math.min(1, Math.max(0, bikes / cap)),
     lagDelta(history, now.getTime(), bikes, 5, 20, 10),
     lagDelta(history, now.getTime(), bikes, 20, 45, 30, true),
-    Math.sin(a), Math.cos(a), isWeekend ? 1 : 0, (profile ?? defaults)[targetName][Math.floor(hour)],
+    Math.sin(a), Math.cos(a), isWeekend ? 1 : 0, src[targetName][h],
     weather.temp, weather.precip, weather.wind,
+    src.drift[h], Math.log1p(bikes / turnover), Math.log1p(s / turnover),
   ];
 }
 
