@@ -73,7 +73,7 @@ function renderMarkers() {
     if (!m) {
       m = L.circleMarker([s.lat, s.lon], {renderer, radius: 6, weight: 4, opacity: 0.35, fillOpacity: 1})
         .bindTooltip((l) => tooltipNode(l.station), {direction: 'top', offset: [0, -6]})
-        .on('click', () => select(s.id))
+        .on('click', () => { select(s.id); if (sheetCover()) panToStation(s); })
         .addTo(layer);
       markers.set(s.id, m);
     } else {
@@ -165,7 +165,7 @@ function renderRiskList() {
     btn.append(name, pill);
     btn.addEventListener('click', () => {
       select(station.id);
-      map.panTo([station.lat, station.lon], {animate: !REDUCED});
+      panToStation(station);
     });
     li.append(btn);
     return li;
@@ -190,11 +190,28 @@ function renderPicker() {
 picker.addEventListener('change', () => {
   const s = state.stations.find((x) => x.id === picker.value);
   select(s ? s.id : null);
-  if (s) map.panTo([s.lat, s.lon], {animate: !REDUCED});
+  if (s) panToStation(s);
 });
+
+// Phone bottom sheet: the toggle row shows the station's name or the hint; CSS hides it on desktop
+const sheet = $('#sheet-toggle');
+function setSheet(open) {
+  sheet.setAttribute('aria-expanded', open);
+  sheet.parentElement.classList.toggle('open', open);
+}
+sheet.addEventListener('click', () => setSheet(sheet.getAttribute('aria-expanded') !== 'true'));
+// px of map the open sheet hides beyond its collapsed row; 0 on desktop, where the toggle is not rendered
+const sheetCover = () => (sheet.offsetParent && sheet.getAttribute('aria-expanded') === 'true'
+  ? sheet.parentElement.offsetHeight - sheet.offsetHeight : 0);
+// centre the station in the part of the map left visible
+function panToStation(s) {
+  const at = map.project([s.lat, s.lon]).add([0, sheetCover() / 2]);
+  map.panTo(map.unproject(at), {animate: !REDUCED});
+}
 
 function renderPanel() {
   const s = state.stations.find((x) => x.id === state.selected);
+  $('#sheet-title').textContent = s ? s.name : $('#hint').textContent;
   $('#hint').hidden = Boolean(s);
   $('#station').hidden = !s;
   if (s) renderStation(s);
@@ -222,6 +239,7 @@ function renderStatus() {
 
 function select(id) {
   state.selected = id;
+  if (id) setSheet(true);
   renderHalo();
   renderPanel();
 }
@@ -291,6 +309,8 @@ function route() {
   state.view = view;
   document.querySelectorAll('[data-network]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.network === network));
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view));
+  $('#city-select').value = network;
+  $('#view-select').value = view;
   for (const v of ['map', 'flows', 'model']) $(`#view-${v}`).hidden = v !== view;
   if (view === 'map') map.invalidateSize();
   if (changed) notify();
@@ -300,6 +320,8 @@ document.querySelectorAll('[data-network]').forEach((b) =>
   b.addEventListener('click', () => { location.hash = `${b.dataset.network}/${state.view}`; }));
 document.querySelectorAll('[data-view]').forEach((b) =>
   b.addEventListener('click', () => { location.hash = `${state.network}/${b.dataset.view}`; }));
+$('#city-select').addEventListener('change', (e) => { location.hash = `${e.target.value}/${state.view}`; });
+$('#view-select').addEventListener('change', (e) => { location.hash = `${state.network}/${e.target.value}`; });
 addEventListener('hashchange', route);
 
 route();

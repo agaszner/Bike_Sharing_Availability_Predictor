@@ -3,6 +3,7 @@
   --bg: #0B0F14; --surface: rgba(17, 22, 29, .78); --surface-line: rgba(255, 255, 255, .1);
   --raise: rgba(255, 255, 255, .05); --ink: #E6EDF3; --muted: #9AA6B2; --accent: #38D9A9;
   --ok: #51CF66; --empty: #FF8A4C; --full: #B197FC; --off: #8E959C;
+  --sheet-h: 0px; /* collapsed height of the phone bottom sheet */
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -36,6 +37,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .views { display: flex; gap: 4px; margin-left: auto; }
 .views button { padding: 7px 14px; border-radius: 6px; color: var(--muted); font-size: 13px; }
 .views button[aria-pressed="true"] { background: var(--accent); color: var(--bg); font-weight: 600; }
+#city-select, #view-select, .sheet-toggle { display: none; }
 .status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ok); box-shadow: 0 0 6px var(--ok); }
 .live-dot.off { background: var(--off); box-shadow: none; }
@@ -95,7 +97,7 @@ main { flex: 1; min-height: 0; }
 }
 .picker { display: grid; gap: 4px; margin-bottom: 20px; }
 .picker label { color: var(--muted); font-size: 12px; }
-.picker select {
+.picker select, .top select {
   width: 100%; padding: 8px 10px; border: 1px solid var(--surface-line); border-radius: 8px;
   background: var(--raise); color: var(--ink); font: inherit; font-size: 13px;
 }
@@ -244,16 +246,49 @@ main { flex: 1; min-height: 0; }
 .go { width: 100%; margin-top: 16px; padding: 12px; border-radius: 10px; background: var(--accent); color: var(--bg); font-size: 15px; font-weight: 700; }
 .go:hover { filter: brightness(1.1); }
 
+@media (max-width: 760px) {
+  :root { --sheet-h: 64px; }
+  .top { padding: 8px 16px; gap: 8px; }
+  .brand { flex: 1 1 100%; }
+  .cities, .views { display: none; }
+  #city-select, #view-select { display: block; flex: 1; width: auto; min-width: 0; }
+  .top select, .picker select { font-size: 16px; } /* below 16px iOS Safari zooms in on focus */
+  .status { flex: 1 1 100%; flex-wrap: wrap; gap: 4px 8px; }
+
+  /* map view: full-height map, station panel as a bottom sheet */
+  #view-map .map-wrap { margin-bottom: var(--sheet-h); }
+  #view-map .panel {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 1001; width: auto; max-height: 60vh; overflow-y: auto;
+    padding: 0 16px; border: 1px solid var(--surface-line); border-bottom: 0; border-radius: 16px 16px 0 0;
+    background: #11161D; box-shadow: 0 -8px 24px rgba(0, 0, 0, .45);
+  }
+  #view-map .panel.open { padding-bottom: 16px; }
+  #view-map .panel:not(.open) > :not(.sheet-toggle) { display: none; }
+  #view-map #hint, #view-map #st-name { display: none; } /* the toggle row already shows them */
+  .sheet-toggle {
+    position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px;
+    width: calc(100% + 32px); height: calc(var(--sheet-h) - 1px); margin: 0 -16px; padding: 6px 16px 0; /* + top border */
+    background: inherit; font-size: 15px; font-weight: 600; text-align: left;
+  }
+  .sheet-toggle::before {
+    content: ""; position: absolute; left: 50%; top: 8px; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 2px; background: rgba(255, 255, 255, .25);
+  }
+  .sheet-toggle span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .sheet-toggle::after {
+    content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 4px 0;
+    border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(-45deg);
+  }
+  .sheet-toggle[aria-expanded="true"]::after { margin-bottom: 0; transform: rotate(135deg); }
+
+  /* flows: map above the panel, the view scrolls */
+  #view-flows { flex-direction: column; overflow-y: auto; }
+  #view-flows .map-wrap { height: 70vh; flex: none; }
+  #view-flows .panel { width: auto; border-left: 0; border-top: 1px solid var(--surface-line); }
+}
+
 @media (max-width: 799px) {
-  html, body { height: auto; }
-  .top { padding: 10px 16px; gap: 10px 16px; }
-  .views { margin-left: 0; }
-  .view { height: auto; }
-  #view-map, #view-flows { flex-direction: column; }
-  .map-wrap { height: 60vh; flex: none; }
-  .panel { width: auto; border-left: 0; border-top: 1px solid var(--surface-line); }
   .legend { left: 10px; bottom: 40px; gap: 3px; padding: 8px 10px; font-size: 11px; }
-  #view-flows .map-wrap { height: 70vh; }
   .timebar { bottom: 24px; flex-wrap: wrap; gap: 10px 12px; padding: 10px 12px; }
   .slider { order: 3; flex-basis: 100%; }
   .seg { margin-left: auto; }

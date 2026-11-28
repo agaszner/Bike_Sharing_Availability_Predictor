@@ -23,6 +23,17 @@
       <button type="button" data-view="flows" aria-pressed="false">Flows</button>
       <button type="button" data-view="model" aria-pressed="false">Model</button>
     </nav>
+    <select id="city-select" aria-label="City">
+      <option value="mol-bubi">Budapest</option>
+      <option value="wienmobil-rad">Wien</option>
+      <option value="bicikelj">Ljubljana</option>
+      <option value="slovnaft-bajk">Bratislava</option>
+    </select>
+    <select id="view-select" aria-label="View">
+      <option value="map">Live map</option>
+      <option value="flows">Flows</option>
+      <option value="model">Model</option>
+    </select>
     <p class="status" role="status"><span id="live-dot" class="live-dot off" aria-hidden="true"></span><span id="status-text">Loading live data…</span><span id="demo-badge" class="demo" hidden>Demo model</span></p>
   </header>
 
@@ -39,6 +50,7 @@
       </div>
 
       <aside class="panel" aria-label="Station details">
+        <button type="button" id="sheet-toggle" class="sheet-toggle" aria-expanded="false"><span id="sheet-title"></span></button>
         <p id="demo-note" class="demo-note" role="note" hidden></p>
         <div class="picker">
           <label for="station-select">Station</label>
