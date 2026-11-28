@@ -24,7 +24,8 @@ def _close(a, b):
 def test_regenerated_fixture_matches_the_committed_one(tmp_path):
     # Model coefficients, `fixtures` and `p` depend on the scikit-learn version, so only inputs, x and profiles count.
     new, old = build(tmp_path / "f.json"), json.loads(COMMITTED.read_text())
-    assert new.keys() == old.keys() == {"model", "profiles", "fixtures", "cases"}, STALE
+    assert new.keys() == old.keys() == {"model", "profiles", "fixtures", "cases", "labels"}, STALE
+    assert new["labels"] == old["labels"], f"labels differ; {STALE}"
     assert _close(new["profiles"], old["profiles"]), f"profiles differ; {STALE}"
     for t in ("empty", "full"):
         assert len(new["fixtures"][t]) == len(old["fixtures"][t]) > 0, STALE
