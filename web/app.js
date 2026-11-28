@@ -18,7 +18,7 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const initial = parseHash(location.hash);
 export const state = {
   network: initial.network, view: initial.view,
-  stations: [], risks: new Map(), model: null, profiles: null, weather: null, flows: null,
+  stations: [], risks: new Map(), risksAt: null, model: null, profiles: null, weather: null, flows: null,
   latest: null, updated: null, failed: false, selected: null, loaded: false, demo: DEMO,
 };
 
@@ -133,7 +133,7 @@ function renderStation(s) {
   $('#st-message').hidden = !message;
   setRow($('#row-empty'), message ? null : risk.pEmpty);
   setRow($('#row-full'), message ? null : risk.pFull);
-  const why = explainStation(riskInput(s, netProfiles, history, state.weather, new Date(), RISK_THRESHOLD),
+  const why = explainStation(riskInput(s, netProfiles, history, state.weather, state.risksAt, RISK_THRESHOLD),
     state.model, risk);
   $('#st-why').hidden = why.length === 0;
   $('#st-why ul').replaceChildren(...why.map(({text}) => Object.assign(document.createElement('li'), {textContent: text})));
@@ -297,8 +297,9 @@ function select(id) {
 
 // ---- Data ----
 function render() {
+  state.risksAt = new Date(); // renderStation explains the risk for this same moment
   state.risks = computeRiskMap(state.stations, state.profiles?.[state.network], state.latest, state.weather,
-    state.model, new Date(), RISK_THRESHOLD);
+    state.model, state.risksAt, RISK_THRESHOLD);
   renderMarkers();
   renderHalo();
   renderPanel();

@@ -5,8 +5,8 @@ import {stationRisk} from './predict.js';
 import {contributions, reasons, explainStation} from './explain.js';
 
 const names = ['bikes', 'base', 'temp'];
-const target = (intercept) => ({mean: [0, 0, 0], std: [1, 1, 1], coef: [-2, 1, 0.05], intercept, threshold: 0.1});
-const x = [-1, 0.5, 0.1];
+const target = (intercept) => ({mean: [5, 0, 0], std: [1, 1, 1], coef: [-2, 1, 0.05], intercept, threshold: 0.1});
+const x = [4, 0.5, 0.1];
 
 test('contributions are coef * standardised value per feature', () => {
   const c = contributions(target(-5), x);
@@ -16,7 +16,7 @@ test('contributions are coef * standardised value per feature', () => {
 test('at or above threshold / 2: largest positive groups, "raises risk" wording, small ones dropped', () => {
   // z = -5 + 2.505, p ≈ 0.076 ≥ 0.05
   assert.deepEqual(reasons(target(-5), 'empty', names, x), [
-    {feature: 'stock', text: 'Only -1 bikes left for how busy it is'},
+    {feature: 'stock', text: 'Only 4 bikes left for how busy it is'},
     {feature: 'base', text: 'Often runs empty at this hour'},
   ]);
 });
@@ -24,11 +24,11 @@ test('at or above threshold / 2: largest positive groups, "raises risk" wording,
 test('below threshold / 2: most negative groups with "keeps it safe" wording', () => {
   // z = -6 + 2.505, p ≈ 0.029 < 0.05: every contribution raises risk, so nothing is said to keep it safe
   assert.deepEqual(reasons(target(-6), 'empty', names, x), []);
-  assert.deepEqual(reasons(target(-6), 'empty', names, [1, -0.5, -0.1]), [
+  assert.deepEqual(reasons(target(-6), 'empty', names, [6, -0.5, -0.1]), [
     {feature: 'stock', text: 'Plenty of bikes for how busy it is'},
     {feature: 'base', text: 'Rarely runs empty at this hour'},
   ]);
-  assert.deepEqual(reasons(target(-6), 'full', ['slots', 'base', 'temp'], [1, -0.5, -0.1]), [
+  assert.deepEqual(reasons(target(-6), 'full', ['slots', 'base', 'temp'], [6, -0.5, -0.1]), [
     {feature: 'dock_stock', text: 'Plenty of free docks for how busy it is'},
     {feature: 'base', text: 'Rarely fills up at this hour'},
   ]);
