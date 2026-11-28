@@ -1,5 +1,5 @@
 // Model view: test-window metrics, precision-recall and calibration charts, per-city table. Every number is from state.model.
-import {NETWORKS, DEMO_NOTE} from './app-logic.js';
+import {NETWORKS, DEMO_NOTE, trackText} from './app-logic.js';
 import {fmtMetric, fmtCount, isTrained, targetMetrics, polyPoints, testWindowText, testWindowDays} from './view-logic.js';
 import {el, svg} from './dom.js';
 
@@ -10,6 +10,7 @@ const TICKS = [0, 0.5, 1];
 const DOT_R = 3.5;
 const BRIER_DIGITS = 3;
 const TARGETS = {empty: 'runs empty', full: 'fills up'};
+const P_KEY = {empty: 'pEmpty', full: 'pFull'};
 const NOT_TRAINED = 'The model has not been trained yet. Data collection started on 2026-11-12.';
 const NO_CHARTS = 'Charts appear once this target has been trained.';
 const NOTES = [
@@ -91,7 +92,29 @@ function table(model) {
       el('tbody', {}, ...rows))));
 }
 
-function render(root, model, demo) {
+// Live track record: the model replayed over the last 3 hours of snapshots, next to its test-set precision/recall.
+function trackCard(state) {
+  const {model, track, replay} = state;
+  // a target the replay never gave a probability for is not predicted in this city (Budapest has no docks): no row
+  const predicted = (t) => !replay.frames.length
+    || replay.frames.some((f) => [...f.values()].some(({risk}) => risk[P_KEY[t]] != null));
+  const rows = !track ? [el('p', {class: 'muted'}, 'Loading live data…')]
+    : ['empty', 'full'].filter((t) => model.targets?.[t] && predicted(t)).map((t) => {
+      const m = targetMetrics(model, 'all', t);
+      return el('div', {class: 'trow'},
+        el('span', {class: 'trow-name'}, TARGETS[t][0].toUpperCase() + TARGETS[t].slice(1)),
+        el('span', {}, trackText(track[t], t)),
+        el('span', {class: 'muted'}, `test set: precision ${fmtMetric(m?.precision)}, recall ${fmtMetric(m?.recall)}`));
+    });
+  return el('section', {class: 'mbox mtrack'},
+    el('h3', {}, `Did it come true? · ${NETWORKS.find((n) => n.id === state.network).name}, last 3 hours`),
+    el('p', {class: 'muted'}, 'Each alert is one station at one 10-minute snapshot, counted like the test set.'),
+    ...(state.demo ? [el('p', {class: 'demo-note', role: 'note'}, DEMO_NOTE)] : []),
+    ...rows);
+}
+
+function render(root, state) {
+  const {model, demo} = state;
   const m = targetMetrics(model, 'all', target);
   const win = model.test_window;
   const days = testWindowDays(win);
@@ -101,7 +124,7 @@ function render(root, model, demo) {
         name[0].toUpperCase() + name.slice(1));
       b.addEventListener('click', () => {
         target = t;
-        render(root, model, demo);
+        render(root, state);
         root.querySelector(`[data-target="${t}"]`).focus();
       });
       return b;
@@ -118,6 +141,7 @@ function render(root, model, demo) {
         el('p', {class: 'muted'}, `Will a station be empty or full within 30 minutes? Tested on ${testWindowText(win) ?? '—'}, `
           + 'days the model never saw.')),
       toggle),
+    trackCard(state),
     el('div', {class: 'mcards'},
       prCard('empty'), prCard('full'),
       card(`Brier score · ${TARGETS[target]} (lower is better)`, fmtMetric(m?.brier, BRIER_DIGITS),
@@ -139,5 +163,11 @@ export function mountModel(root, state) {
     root.replaceChildren(el('p', {class: 'coming'}, state.loaded ? NOT_TRAINED : 'Loading…'));
     return;
   }
-  render(root, state.model, state.demo);
+  render(root, state);
+}
+
+// After each live load: swap only the track card, so focus elsewhere in the view survives the refresh.
+export function mountTrack(root, state) {
+  if (state.view !== 'model' || !state.loaded || !isTrained(state.model)) return;
+  root.querySelector('.mtrack')?.replaceWith(trackCard(state));
 }

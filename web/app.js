@@ -1,10 +1,11 @@
 // Page shell and Live map view: fetching, Leaflet markers, station panel, hash routing. Logic lives in app-logic.js.
 import {NETWORKS, parseHash, weatherFrom, stationsFrom, markerState, stateWords, topRisk, statusText, dockInfo,
   subtitle, sparkPaths, stationOptions, DEMO_NOTE, computeRiskMap, UNKNOWN, LATEST_URL,
-  RISK_THRESHOLD, riskInput} from './app-logic.js';
+  RISK_THRESHOLD, riskInput, trackText} from './app-logic.js';
+import {replay, trackRecord} from './backtest.js';
 import {explainStation} from './explain.js';
 import {mountFlows} from './flows.js';
-import {mountModel} from './model-view.js';
+import {mountModel, mountTrack} from './model-view.js';
 import {mountIntro} from './intro.js';
 import {mountTrip} from './trip.js';
 
@@ -20,6 +21,7 @@ export const state = {
   network: initial.network, view: initial.view,
   stations: [], risks: new Map(), risksAt: null, model: null, profiles: null, weather: null, flows: null,
   latest: null, updated: null, failed: false, selected: null, loaded: false, demo: DEMO,
+  replay: null, track: null, // model replayed over latest/<network>.json, and how it scored
 };
 
 const listeners = [];
@@ -180,6 +182,9 @@ function renderRiskList() {
     li.append(btn);
     return li;
   }));
+  const strip = $('#track-strip');
+  strip.hidden = !state.track || !state.model?.targets?.empty;
+  if (!strip.hidden) strip.textContent = `Last 3 h: ${trackText(state.track.empty, 'empty')}`;
   // the rebuild (on select and on refresh) would otherwise drop keyboard focus to <body>
   if (focusedId) [...list.querySelectorAll('button')].find((b) => b.dataset.id === focusedId)?.focus();
 }
@@ -296,6 +301,14 @@ function select(id) {
 }
 
 // ---- Data ----
+// Once per live load (and when the model arrives): Task 11's time machine reads state.replay.
+function updateTrack() {
+  if (!state.loaded) return;
+  state.replay = replay(state.latest, state.stations, state.profiles?.[state.network], state.model, state.weather,
+    RISK_THRESHOLD);
+  state.track = trackRecord(state.replay, state.latest, state.model);
+}
+
 function render() {
   state.risksAt = new Date(); // renderStation explains the risk for this same moment
   state.risks = computeRiskMap(state.stations, state.profiles?.[state.network], state.latest, state.weather,
@@ -337,14 +350,16 @@ async function loadLive() {
     return;
   }
   Object.assign(state, {stations, weather, latest, updated: new Date(), failed: false});
+  updateTrack();
   render();
+  mountTrack($('#view-model'), state);
 }
 
 // ---- Routing ----
 function switchNetwork(network) {
   ++seq; // drop any in-flight response for the previous city
   Object.assign(state, {network, stations: [], risks: new Map(), latest: null, weather: null, updated: null,
-    failed: false, selected: null});
+    failed: false, selected: null, replay: null, track: null});
   trip.reset();
   layer.clearLayers();
   pulses.clearLayers();
@@ -387,7 +402,10 @@ loadLive();
 setInterval(loadLive, REFRESH_MS);
 const staticReady = loadStatic();
 staticReady.then(() => {
-  if (state.stations.length) render();
+  if (state.stations.length) {
+    updateTrack();
+    render();
+  }
   notify(); // views that registered before model/profiles/flows arrived
 });
 // shown at once; its alert counter waits for the model and profiles the map is loading anyway

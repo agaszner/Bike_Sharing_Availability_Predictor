@@ -276,6 +276,13 @@ main { flex: 1; min-height: 0; }
 .mbox { padding: 20px; }
 .mbox h3 { margin-bottom: 12px; font-size: 14px; font-weight: 600; }
 .mbox > p.muted { line-height: 1.5; }
+.mtrack { margin-top: 20px; }
+.mtrack h3 { margin-bottom: 2px; }
+.mtrack .demo-note { margin: 10px 0 0; }
+.trow { display: grid; grid-template-columns: 96px 1fr auto; gap: 4px 16px; align-items: baseline; margin-top: 12px;
+  padding-top: 12px; border-top: 1px solid var(--surface-line); line-height: 1.5; }
+.trow-name { font-weight: 600; }
+#track-strip { margin-top: 10px; line-height: 1.5; }
 .mchart { display: block; width: 100%; height: auto; }
 .mchart .grid { stroke: var(--surface-line); }
 .mchart .axis { stroke: #5C6670; }
@@ -371,6 +378,7 @@ main { flex: 1; min-height: 0; }
   .slider { order: 3; flex-basis: 100%; }
   .seg { margin-left: auto; }
   .model-page { padding: 20px 16px; }
+  .trow { grid-template-columns: 1fr; }
   .intro-card { padding: 20px; }
   .counter .num { font-size: 28px; }
   .intro-cities { grid-template-columns: 1fr 1fr; }

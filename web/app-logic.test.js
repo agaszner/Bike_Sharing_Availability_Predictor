@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {stationRisk} from './predict.js';
 import {NETWORKS, parseHash, weatherFrom, stationsFrom, historyFromLatest, riskInput, markerState, stateWords,
   topRisk, statusText, dockInfo, subtitle, sparkPaths, stationOptions, computeRiskMap, countAlerts, baselineRatios,
-  ratioText, UNKNOWN} from './app-logic.js';
+  ratioText, trackText, UNKNOWN} from './app-logic.js';
 
 const synth = JSON.parse(fs.readFileSync(new URL('./predict.fixture.json', import.meta.url), 'utf8'));
 const MIN = 60000;
@@ -177,4 +177,23 @@ test('ratioText: both ratios side by side, one alone, null when neither is known
   assert.equal(ratioText({empty: 6, full: null}), '6× better than the baseline at spotting stations that run empty');
   assert.equal(ratioText({empty: null, full: 3}), '3× better than the baseline at spotting stations that fill up');
   assert.equal(ratioText({empty: null, full: null}), null);
+});
+
+test('trackText: how many alerts came true and how many events had an alert, per target', () => {
+  const rec = {alerts: 21, hits: 4, events: 9, caught: 5};
+  assert.equal(trackText(rec, 'empty'),
+    '4 of 21 alerts came true · 5 of 9 times a station was about to run empty, an alert was showing');
+  assert.equal(trackText(rec, 'full'),
+    '4 of 21 alerts came true · 5 of 9 times a station was about to fill up, an alert was showing');
+  assert.equal(trackText({alerts: 0, hits: 0, events: 9, caught: 0}, 'empty'),
+    'No alerts in the last 3 hours · 0 of 9 times a station was about to run empty, an alert was showing');
+  assert.equal(trackText({alerts: 21, hits: 0, events: 0, caught: 0}, 'empty'),
+    '0 of 21 alerts came true · no station ran empty in the last 3 hours');
+  assert.equal(trackText({alerts: 21, hits: 0, events: 0, caught: 0}, 'full'),
+    '0 of 21 alerts came true · no station filled up in the last 3 hours');
+  assert.equal(trackText({alerts: 0, hits: 0, events: 0, caught: 0}, 'empty'),
+    'No alerts and no station ran empty in the last 3 hours');
+  assert.equal(trackText({alerts: 0, hits: 0, events: 0, caught: 0}, 'full'),
+    'No alerts and no station filled up in the last 3 hours');
+  assert.equal(trackText(null, 'empty'), 'Not enough recent snapshots yet');
 });

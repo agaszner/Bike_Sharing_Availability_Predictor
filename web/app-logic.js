@@ -151,3 +151,17 @@ export function sparkPaths(points, nowMs, w, h) {
   const x0 = xy[0].split(',')[0], x1 = xy[xy.length - 1].split(',')[0];
   return {line, area: `${line} L${x1},${h} L${x0},${h} Z`};
 }
+
+// Track record copy (backtest.js trackRecord). The unit is one station at one snapshot, so it says "times", not
+// "stations". hits always equals caught there.
+const EVENT = {empty: ['run empty', 'ran empty'], full: ['fill up', 'filled up']};
+export function trackText(rec, target) {
+  if (!rec) return 'Not enough recent snapshots yet';
+  const [will, did] = EVENT[target];
+  const {alerts, hits, events, caught} = rec;
+  const none = `no station ${did} in the last 3 hours`;
+  if (!alerts && !events) return `No alerts and ${none}`;
+  const a = alerts ? `${hits} of ${alerts} alerts came true` : 'No alerts in the last 3 hours';
+  const e = events ? `${caught} of ${events} times a station was about to ${will}, an alert was showing` : none;
+  return `${a} · ${e}`;
+}
