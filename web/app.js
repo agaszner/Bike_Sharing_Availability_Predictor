@@ -1,7 +1,6 @@
 // Page shell and Live map view: fetching, Leaflet markers, station panel, hash routing. Logic lives in app-logic.js.
-import {stationRisk} from './predict.js';
-import {NETWORKS, parseHash, weatherFrom, stationsFrom, historyFromLatest, riskInput, markerState, stateWords,
-  topRisk, statusText, dockInfo, subtitle, sparkPaths, stationOptions, DEMO_NOTE} from './app-logic.js';
+import {NETWORKS, parseHash, weatherFrom, stationsFrom, markerState, stateWords, topRisk, statusText, dockInfo,
+  subtitle, sparkPaths, stationOptions, DEMO_NOTE, computeRiskMap, UNKNOWN} from './app-logic.js';
 import {mountFlows} from './flows.js';
 import {mountModel} from './model-view.js';
 
@@ -11,7 +10,6 @@ const RISK_THRESHOLD = 0.5;
 const REFRESH_MS = 60000;
 const LATEST_URL = 'https://raw.githubusercontent.com/agaszner/Bike_Sharing_Availability_Predictor/data/latest/';
 const COLORS = {ok: '#2E9E5B', empty: '#E8590C', full: '#5F3DC4', off: '#868E96'};
-const UNKNOWN = {state: 'unknown', pEmpty: null, pFull: null};
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -208,22 +206,9 @@ function select(id) {
 }
 
 // ---- Data ----
-function computeRisks() {
-  const now = new Date();
-  const netProfiles = state.profiles?.[state.network];
-  state.risks = new Map(state.stations.map((s) => {
-    const {all, recent} = historyFromLatest(state.latest, s.id, now.getTime());
-    const input = riskInput(s, netProfiles, recent, state.weather, now, RISK_THRESHOLD);
-    let risk = UNKNOWN;
-    try {
-      if (input) risk = stationRisk(input, state.model);
-    } catch { /* malformed model or profile: degrade to live counts */ }
-    return [s.id, {risk, history: all}];
-  }));
-}
-
 function render() {
-  computeRisks();
+  state.risks = computeRiskMap(state.stations, state.profiles?.[state.network], state.latest, state.weather,
+    state.model, new Date(), RISK_THRESHOLD);
   renderMarkers();
   renderHalo();
   renderPanel();

@@ -1,4 +1,5 @@
 // Pure helpers for app.js: parsing fetched data, building stationRisk input, and display text. No DOM, no fetch.
+import {stationRisk} from './predict.js';
 
 const MIN = 60000;
 const LAG_WINDOW_MIN = 45;
@@ -52,6 +53,38 @@ export function riskInput(station, netProfiles, history, weather, now, threshold
   if (!netProfiles) return null;
   return {bikes: station.bikes, slots: station.slots, profile: netProfiles[station.id], defaults: netProfiles._default,
     history, weather, now, threshold};
+}
+
+export const UNKNOWN = {state: 'unknown', pEmpty: null, pFull: null};
+
+// Map of station id -> {risk, history}; history is every known snapshot (sparkline).
+export function computeRiskMap(stations, netProfiles, latest, weather, model, now, threshold) {
+  return new Map(stations.map((s) => {
+    const {all, recent} = historyFromLatest(latest, s.id, now.getTime());
+    const input = riskInput(s, netProfiles, recent, weather, now, threshold);
+    let risk = UNKNOWN;
+    try {
+      if (input) risk = stationRisk(input, model);
+    } catch { /* malformed model or profile: degrade to live counts */ }
+    return [s.id, {risk, history: all}];
+  }));
+}
+
+export function countAlerts(riskMap, stations) {
+  return stations.filter((s) => {
+    const st = markerState(riskMap.get(s.id)?.risk ?? UNKNOWN, s.bikes);
+    return st === 'empty' || st === 'full';
+  }).length;
+}
+
+// How many times better than the base-rate baseline each target's PR-AUC is, 1 decimal.
+export function baselineRatios(model) {
+  const ratio = (t) => {
+    const m = model?.metrics?.all?.[t];
+    if (!model?.targets?.[t] || !Number.isFinite(m?.pr_auc) || !m?.pr_auc_baseline) return null;
+    return Math.round(m.pr_auc / m.pr_auc_baseline * 10) / 10;
+  };
+  return {empty: ratio('empty'), full: ratio('full')};
 }
 
 export function markerState(risk, bikes) {
