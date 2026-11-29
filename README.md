@@ -13,60 +13,81 @@ bike, and a track record checks the predictions of the last 3 hours against what
 
 ## Screenshots
 
-All screenshots were taken on 2026-11-29 between 01:00 and 01:02 (Europe/Budapest), the trip planner at 05:20, from
-the site with the real model (trained on 2026-11-28) and live data. It was the middle of the night, so few stations had an alert.
+All screenshots were taken on 2026-11-29 between 14:41 and 14:43 (Europe/Budapest), after the UI refresh, from the
+site with the real model (trained on 2026-11-29) and live data, in headless Chrome at 1440 × 900 px.
 
 **Intro**
 
 ![Intro overlay with live counters over the blurred map](docs/screenshots/intro.png)
 
-*Taken at 01:00. The intro over the blurred Ljubljana map: stations online in the four cities, stations with an
+*Taken at 14:41. The intro over the blurred Ljubljana map: stations online in the four cities, stations with an
 alert right now, and the PR-AUC ratio to the baseline for both targets.*
 
 **Live map**
 
 ![Live map of Ljubljana with a selected station that may run empty](docs/screenshots/live-map.png)
 
-*Taken at 01:01. Ljubljana with an orange station selected (CANKARJEVA UL.-NAMA, 1 bike); the panel shows its
-probabilities and "Why?".*
+*Taken at 14:41. Ljubljana with an orange station selected (PARKIRIŠČE NUK 2-FF, 2 bikes); the panel shows its
+verdict, bikes against free docks, both probabilities with their tier and alert threshold, "Why?" and the last 3
+hours.*
 
 **Trip planner**
 
 ![Trip from Westbahnhof to Stephansplatz in Wien with the cycling route](docs/screenshots/trip.png)
 
-*Taken at 05:20. A trip in Wien from Westbahnhof to Stephansplatz: pick-up and drop-off stations with their risk
+*Taken at 14:43. A trip in Wien from Westbahnhof to Stephansplatz: pick-up and drop-off stations with their risk
 labels (two of the pick-ups are full now) and the routed cycling path.*
 
 **Replay**
 
-![Replay bar on the Ljubljana map showing the 22:10 snapshot](docs/screenshots/replay.png)
+![Replay bar on the Ljubljana map showing the 12:00 snapshot](docs/screenshots/replay.png)
 
-*Taken at 01:00. The replay bar open on the Ljubljana map, showing the model's verdict at the 22:10 snapshot.*
+*Taken at 14:42. The replay bar open on the Ljubljana map, showing the model's verdict at the 12:00 snapshot, next to
+the city overview in the panel.*
 
 **Flows**
 
-![Flows view of Budapest at 08:00 on an average weekday with zone circles, arrows and the hourly heatmap](docs/screenshots/flows.png)
+![Flows view of Budapest at 08:00 on an average weekday with zone circles, arrows, the hour's movers and the heatmap](docs/screenshots/flows.png)
 
-*Taken at 01:00. Budapest at 08:00 on an average weekday, from the data collected since 2026-11-12.*
+*Taken at 14:42. Budapest at 08:00 on an average weekday, from the data collected since 2026-11-12.*
 
 **Model**
 
-![Model view with the "Did it come true?" card, metric cards, precision-recall and calibration charts](docs/screenshots/model.png)
+![Model view with the baseline ratios, the "Did it come true?" card and the charts](docs/screenshots/model.png)
 
-*Taken at 01:00. The Model view for Ljubljana, with the "Did it come true?" card for the last 3 hours at the top.*
+*Taken at 14:42. The Model view for Ljubljana: how many times the baseline each target's PR-AUC is, then the "Did it
+come true?" card for the last 3 hours.*
 
 **Phone**
 
 ![Phone-size Live map of Ljubljana with the bottom sheet open](docs/screenshots/phone.png)
 
-*Taken at 01:02 at 390 × 844 px. The same station as on the Live map screenshot, with the panel as a bottom sheet.*
+*Taken at 14:41 at 390 × 844 px. The same station as on the Live map screenshot, with the panel as a bottom sheet.*
 
 ## How to use it
 
 The bar at the top switches the city (Budapest, Wien, Ljubljana, Bratislava) and the view (Live map, Flows,
 Model). The URL keeps both, for example `#wienmobil-rad/flows`, so a view can be bookmarked. The site uses a dark
-theme; the maps use OpenStreetMap tiles darkened with a CSS filter. When the system asks for reduced motion, every
-animation is off.
+theme. The maps draw OpenFreeMap's dark vector style (OpenMapTiles data from OpenStreetMap) with MapLibre inside
+Leaflet, recoloured to the page's palette in `web/basemap.js`; a browser without WebGL gets the OpenStreetMap raster
+tiles darkened with a CSS filter instead. When the system asks for reduced motion, every animation is off.
+
+### Design choices
+
+The UI was redesigned on 2026-11-29 after a short review of how map apps and forecasts present this kind of data:
+
+- **Calm map, loud alerts.** A station without an alert is a small green dot; a station with an alert is bigger, has
+  a white rim and a pulsing ring; a station that is empty or full right now is a hollow ring, because that is a fact,
+  not a forecast. Size and the ring repeat what the colour says, so the map also reads without colour vision.
+- **One meaning per colour, everywhere.** Orange means losing bikes (may run empty, or bikes leaving a zone in
+  Flows); blue means gaining bikes (may fill up, or bikes arriving). Orange against blue is the pair that stays apart
+  for the common kinds of colour blindness.
+- **Map first.** The map fills the window and the panel floats over its right edge (a bottom sheet on phones), as in
+  common map apps; centring a station, fitting a trip and the floating time bars all leave the panel's part of the
+  map out.
+- **Words with the numbers.** Each probability gets a tier (low, watch, high) and its bar shows the alert threshold
+  as a tick, because a 14 % probability that is an alert is hard to read otherwise. The copy says "no alert", never
+  "safe": most real empties get no alert (see the recall on the Model view).
 
 ### Intro
 
@@ -82,30 +103,42 @@ intro.
 Every station is a dot. The page reloads live counts every minute. The colour is the model's verdict for the next
 30 minutes:
 
-| Colour | Meaning |
+| Marker | Meaning |
 |---|---|
-| Green | Available: neither probability reaches its alert threshold, or there is no prediction and the station has bikes |
-| Orange | May run empty within 30 min: the probability of running out of bikes reaches its threshold, and it is the higher one of the targets that reach theirs |
-| Purple | May fill up within 30 min: the same for the probability of no free dock |
-| Grey | Empty or full now: the station has 0 bikes, or it is a docked station with 0 free docks; it is not scored |
+| Small green dot | No alert: neither probability reaches its alert threshold, or there is no prediction and the station has bikes |
+| Large orange dot, white rim | May run empty within 30 min: the probability of running out of bikes reaches its threshold, and it is the higher one of the targets that reach theirs |
+| Large blue dot, white rim | May fill up within 30 min: the same for the probability of no free dock |
+| Hollow grey ring | Empty or full now: the station has 0 bikes, or it is a docked station with 0 free docks; it is not scored |
 
-An orange or purple station also has a pulsing ring, so alerts stand out at a glance.
+An orange or blue station also has a pulsing ring, so alerts stand out at a glance. Dots grow a little as you zoom
+in. The legend and the **Replay last 3 hours** button sit in the bottom-left corner.
 
 Each target has its own alert threshold. Training picks it as the probability cut with the highest F1 score on the
 training rows, and the Model view shows it with the precision and recall it gives on the test days. The events are
-rare (well under 1 % of rows), so the thresholds are far below 50 %, and an orange or purple dot means "clearly
+rare (well under 1 % of rows), so the thresholds are far below 50 %, and an orange or blue dot means "clearly
 higher risk than usual", not "probably". A model file without thresholds falls back to 0.5.
 
-Hovering a dot shows its name, bike count and state. The panel on the right has two tabs, **Station** and **Trip**
-(see Trip planner). Clicking a dot, or choosing a station in the **Station** picker (which also works from the
-keyboard), shows the station:
+Hovering a dot shows its name, bike count and state. The panel has two tabs, **Station** and **Trip planner** (see
+Trip planner). With no station selected, the **Station** tab shows the city right now: stations online, stations
+empty or full now, and how many may run empty or fill up (a dash before the model has loaded, and "fill-up not
+forecast here" where no station has docks, as in Budapest). Below are the five stations with the highest predicted
+probability, each with what it may do and the percentage (coloured when it is an alert); clicking one selects it.
+Under the list, a link says how the "runs empty" alerts of the last 3 hours turned out and opens the Model view (see
+Did it come true?).
 
-- bikes now and free docks (a dash when the station has no real docks);
-- "Next 30 minutes": the probability that the station runs out of bikes and, for docked stations, that it fills up,
-  and below it "Why?" (see below);
-- a sparkline of the bike count over the last 3 hours;
-- "Most at risk in &lt;city&gt;": the four stations with the highest predicted probability; clicking one selects it.
-  Under it, one line says how the "runs empty" alerts of the last 3 hours turned out (see Did it come true?).
+Clicking a dot, or choosing a station in the **Find a station** picker (which also works from the keyboard), shows
+the station:
+
+- a verdict line: "Alert · may run empty within 30 min", "Alert · may fill up within 30 min", "No alert for the next
+  30 min", "Empty now", "Full now" or "No prediction yet";
+- a bar of bikes against free docks, with both counts (no bar and a dash when the station has no real docks);
+- "Next 30 minutes": the probability that the station runs out of bikes and, for docked stations, that it fills up.
+  Each has the same tier as the trip planner (low below half the threshold, watch below it, high at or above it) and
+  a bar from 0 to 50 % with the alert threshold as a white tick. Where the "fills up" model has no test result for
+  the city (Bratislava today), that row says "not validated here" instead of a tier. Below is "Why?" (see below);
+- a sparkline of the bike count over the last 3 hours with its range.
+
+The × button (or choosing nothing in the picker) goes back to the city overview.
 
 ### Trip planner
 
@@ -143,7 +176,7 @@ reassurance.
 ### Why?
 
 Under "Next 30 minutes", "Why?" lists up to three short reasons for the selected station's verdict. It explains the
-target that sets the station's colour: "fills up" for a purple station, otherwise "runs empty". For a logistic
+target that sets the station's colour: "fills up" for a blue station, otherwise "runs empty". For a logistic
 regression, each feature adds coefficient × (value − mean) / standard deviation to the log-odds. The page sums these
 contributions over features that describe the same thing (bike count, fill and bike stock; free docks and dock
 stock; the 10- and 30-minute changes; the usual rate; the usual drift; time of day and weekend; weather). If the
@@ -169,8 +202,8 @@ a station was about to run empty, an alert was showing" (recall), next to the te
 same city (for all cities where the city has no test figure, marked "all cities").
 
 The full version is the "Did it come true?" card at the top of the Model view, for the current city and both
-targets; the "fills up" row is left out where the model gives no "fills up" probability (Budapest). The Station
-tab shows the "runs empty" line under the risk list. Three hours of one city are a small sample, so these numbers
+targets; the "fills up" row is left out where the model gives no "fills up" probability (Budapest). Each row shows
+the two counts as bars. The Station tab shows the "runs empty" line under the risk list. Three hours of one city are a small sample, so these numbers
 can change a lot from one refresh to the next.
 
 ### Replay last 3 hours
@@ -178,33 +211,42 @@ can change a lot from one refresh to the next.
 The **Replay last 3 hours** button on the map opens a bar with play/pause, a slider over the snapshots of the last
 3 hours and the time of the snapshot shown. The markers then show the model's verdict at that snapshot (from the
 same re-run as Did it come true?), with the same colours and rings as the live map; a station with no data at that
-snapshot is a hollow grey ring. The panel keeps showing live data. Play steps to the next snapshot every 0.7
+snapshot is a hollow grey ring. The panel keeps showing live data, and the legend is hidden while the bar is open. Play steps to the next snapshot every 0.7
 seconds; with reduced motion the replay does not start playing by itself. The live data still refreshes every
 minute while the bar is open, and the bar keeps the snapshot it shows. Esc or the close button returns the map to
 live.
 
 ### Phone layout
 
-Below 760 px width, the city and view switches become two drop-down lists, and the panel becomes a bottom sheet over
-the map. Its collapsed row shows the selected station's name, the trip summary or a hint, and tapping it opens or
+Below 760 px width, the city and view switches become two drop-down lists next to the logo, the status line moves
+under them, and the panel becomes a bottom sheet over the map. Its collapsed row shows the selected station's name, the trip summary or a hint, and tapping it opens or
 closes the sheet. Selecting a station opens the sheet; picking a trip point on the map and opening the replay
 collapse it.
 
 ### Flows
 
 The city is divided into zones (circles). For the selected hour, a circle shows the average net change of bikes in
-that zone: orange when more bikes leave than arrive, teal when more arrive, and its size grows with the amount.
-Arrows connect zones that lose bikes to nearby zones that gain them. The **hour slider** picks the hour, **play**
-steps through the day automatically, and **Weekdays / Weekend** switches between the average weekday and the average
-weekend day. The heatmap on the right shows all zones and all 24 hours at once, with the selected hour outlined.
+that zone: orange when more bikes leave than arrive, blue when more arrive, and its size grows with the amount.
+Zone names are placed for the biggest flows first and left out where they would cover another name or circle; the
+value is printed inside circles big enough for it. Every circle shows its name and value on hover. Arrows connect
+zones that lose bikes to nearby zones that gain them. The **hour slider** picks the hour, **play** steps through the
+day automatically, and **Weekdays / Weekend** switches between the average weekday and the average weekend day.
+
+The panel lists the three zones losing and the three gaining most bikes in the selected hour. Below, the heatmap
+shows all zones and all 24 hours at once, with the selected hour outlined. Its rows are sorted by the net flow in
+the morning peak (7:00–10:00): the zones that lose most bikes then are on top and the ones that gain most at the
+bottom, so the commute shows as a gradient.
 
 ### Model
 
-The Model view reports the test results of the current model: PR-AUC for "runs empty" and "fills up", each next to
-the baseline, the Brier score with its baseline, the map alert threshold with its test precision and recall, and the
-length of the test window. Below are a precision-recall curve, a calibration plot and a per-city PR-AUC table that
-also shows gradient boosting. The "Did it come true?" card above them is described in How to use it. The **Runs
-empty / Fills up** switch changes the target. Until the first successful training the view says that the model has not been trained.
+The Model view reports the test results of the current model. It opens with one card per target that says how many
+times the baseline's PR-AUC the model reaches, with both PR-AUC values as bars, and a card with the length of the test
+window. The "Did it come true?" card follows (see How to use it). Below are a precision-recall curve, a calibration
+plot and a per-city PR-AUC table that also shows gradient boosting, with the best score per city highlighted; then
+the map alert threshold with its test precision and recall, and the Brier score with its baseline; then three notes
+on what is predicted, what the model sees and how it is tested. The **Runs empty / Fills up** switch next to the
+charts changes the target of everything below it. Until the first successful training the view says that the model
+has not been trained.
 
 ### Demo switch
 
@@ -612,6 +654,7 @@ The reviewer subagents found these problems before they reached `main`. Each one
 | `web/intro.js` | the intro overlay with the live counters |
 | `web/trip.js`, `trip-logic.js`, `geo.js` | the trip planner: panel and map glue, station ranking and copy, Nominatim search and OSRM routing |
 | `web/explain.js` | the "Why?" reasons |
+| `web/basemap.js` | the shared basemap: OpenFreeMap's dark vector style recoloured for MapLibre, or raster tiles without WebGL |
 | `web/backtest.js` | the model re-run over the last 3 hours and its labels, used by Did it come true? and the replay |
 | `web/replay.js` | the replay bar on the Live map |
 | `web/flows.js`, `model-view.js`, `view-logic.js` | the Flows and Model views and their pure helpers |
@@ -624,7 +667,10 @@ The reviewer subagents found these problems before they reached `main`. Each one
 
 - Station data: [CityBikes API](https://api.citybik.es/).
 - Weather: [Open-Meteo](https://open-meteo.com/).
-- Map data and tiles: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+- Map data: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright); vector tiles and the dark
+  style from [OpenFreeMap](https://openfreemap.org/) (© [OpenMapTiles](https://www.openmaptiles.org/)), drawn with
+  [MapLibre GL JS](https://maplibre.org/) through `@maplibre/maplibre-gl-leaflet`; the no-WebGL fallback uses the
+  OpenStreetMap raster tiles.
 - Address search: [Nominatim](https://nominatim.org/) on OpenStreetMap data.
 - Cycling routes: [FOSSGIS OSRM](https://routing.openstreetmap.de/) (`routed-bike`) on OpenStreetMap data.
 - Map library: [Leaflet](https://leafletjs.com/).
