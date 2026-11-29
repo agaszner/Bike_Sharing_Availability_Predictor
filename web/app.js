@@ -357,8 +357,7 @@ $('#st-close').addEventListener('click', () => {
 });
 map.on('zoomend', () => paint(replayFrame)); // dot sizes follow the zoom
 
-// replay and What-if share the markers, so opening one closes the other; phones: the open sheet would cover the bar
-// mounted after trip: both draw in the 'trip' map pane that mountTrip creates
+// mounted after trip: the van run draws in the 'trip' map pane that mountTrip creates
 const rebalance = mountRebalance($('#pane-rebalance'), {map, getState: () => state,
   onSelect: (id) => {
     select(id);
@@ -366,6 +365,7 @@ const rebalance = mountRebalance($('#pane-rebalance'), {map, getState: () => sta
     if (s) panToStation(s);
   }});
 
+// replay and What-if share the markers, so opening one closes the other; phones: the open sheet would cover the bar
 const replayBar = mountReplay($('#view-map .map-wrap'), {getState: () => state, paint,
   onOpen: () => { whatIf.close(); setSheet(false); }});
 const whatIf = mountWhatIf($('#view-map .map-wrap'), {getState: () => state, paint,
