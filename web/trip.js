@@ -3,7 +3,7 @@
 import {el} from './dom.js';
 import {NETWORKS, RISK_THRESHOLD} from './app-logic.js';
 import {pickups, planDrops, estimateRide, fullValidated, chipText, pickFacts, dropFacts, rideText, basisNote,
-  shortName} from './trip-logic.js';
+  dropSubtitle, isDocked, shortName} from './trip-logic.js';
 import {searchPlace, bikeRoute} from './geo.js';
 
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -144,8 +144,7 @@ export function mountTrip(root, {map, getState, onSelect, onChange = () => {}, o
     if (!pts.b) return {picks};
     const net = st.profiles?.[st.network];
     const validated = fullValidated(st.model, st.network);
-    // as dockInfo in app-logic.js: the profile's dock flag, else a physical station reporting slots
-    const docked = (s) => (net?.[s.id] ? Boolean(net[s.id].dock) : !s.virtual && s.slots != null);
+    const docked = (s) => isDocked(s, net); // the same rule dropoffs() ranks by
     const drops = (pick, rideTo) => planDrops(pts.b, pick, st.stations, st.risks, net, th('full'), validated, new Date(), rideTo);
     if (!picks.length) {
       // no bike near A: still list the drop-offs near B, timed by a straight ride from A; no route, no ride block
@@ -171,7 +170,7 @@ export function mountTrip(root, {map, getState, onSelect, onChange = () => {}, o
 
   function candidate(c, facts, kind, best) {
     const chip = chipText(c.label);
-    const b = el('button', {type: 'button', class: best ? 'trip-cand best' : 'trip-cand'},
+    const b = el('button', {type: 'button', class: best ? 'trip-cand best' : 'trip-cand', 'data-id': `${kind}:${c.station.id}`},
       el('span', {class: 'name'}, c.station.name),
       el('span', {class: `chip ${kind} ${chip.replace(' ', '-')}`}, chip),
       el('span', {class: 'facts'}, facts, best ? el('span', {class: 'tag'}, 'best') : ''));
@@ -180,10 +179,10 @@ export function mountTrip(root, {map, getState, onSelect, onChange = () => {}, o
   }
 
   function leg(title, items, facts, kind, emptyText, note) {
+    const sub = kind === 'empty' ? 'Chance of running out of bikes in the next 30 minutes' : dropSubtitle(items);
     return el('section', {class: 'trip-leg'},
       el('h3', {}, title),
-      el('p', {class: 'muted'}, kind === 'empty' ? 'Chance of running out of bikes in the next 30 minutes'
-        : 'Chance of filling up in the next 30 minutes'),
+      ...(sub ? [el('p', {class: 'muted'}, sub)] : []),
       items.length ? el('ol', {class: 'trip-list'}, ...items.map((c, i) => candidate(c, facts(c), kind, i === 0)))
         : el('p', {class: 'trip-empty'}, emptyText),
       ...(note ? [el('p', {class: 'trip-note'}, note)] : []));
@@ -205,9 +204,12 @@ export function mountTrip(root, {map, getState, onSelect, onChange = () => {}, o
   function render() {
     const st = getState();
     const p = pts.a && st.stations.length ? plan(st) : null;
+    // the rebuild (every live refresh, every route) would otherwise drop keyboard focus to <body>
+    const focusedId = out.contains(document.activeElement) ? document.activeElement.dataset.id : null;
     out.replaceChildren(...(p ? sections(p)
       : [el('p', {class: 'muted trip-intro'}, pts.a ? 'Waiting for live station data…'
         : 'Set From to find a bike nearby. Add To for the ride and a station to leave the bike.')]));
+    if (focusedId) [...out.querySelectorAll('.trip-cand')].find((b) => b.dataset.id === focusedId)?.focus();
     draw(p);
     onChange();
   }

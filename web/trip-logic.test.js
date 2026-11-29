@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {distanceM, walkMinutes, estimateRide, riskLabel, pickups, dropoffs, fullValidated, MAX_WALK_M, planDrops,
-  chipText, NO_FORECAST, pickFacts, dropFacts, rideText, basisNote, USUAL_NOTE, CITY_NOTE, shortName} from './trip-logic.js';
+  chipText, NO_FORECAST, pickFacts, dropFacts, rideText, basisNote, USUAL_NOTE, CITY_NOTE, shortName, dropSubtitle, DROP_SUBTITLE, isDocked} from './trip-logic.js';
 
 const P = {lat: 47.5, lon: 19.05};
 const M_PER_DEG_LAT = 6371000 * Math.PI / 180;
@@ -66,10 +66,45 @@ test('dropoffs are all unjudged when the full target is not validated', () => {
   assert.deepEqual(res.map((r) => [r.label, r.basis]), [['unjudged', 'none'], ['unjudged', 'none']]);
 });
 
-test('dropoffs: dockless or profile-less stations are unjudged and need no slots', () => {
-  const st = [at('virt', 50, {slots: null, virtual: true}), at('noprof', 100, {slots: 0})];
-  const res = dropoffs(P, st, risks({}), {virt: prof({dock: false})}, 0.08, true, 10, NOW);
-  assert.deepEqual(res.map((r) => [r.station.id, r.label, r.basis]), [['virt', 'unjudged', 'none'], ['noprof', 'unjudged', 'none']]);
+test('dropoffs: dockless stations are unjudged and need no slots', () => {
+  const st = [at('virt', 50, {slots: null, virtual: true}), at('pvirt', 100, {slots: 0})];
+  const res = dropoffs(P, st, risks({}), {virt: prof({dock: false}), pvirt: prof({dock: false})}, 0.08, true, 10, NOW);
+  assert.deepEqual(res.map((r) => [r.station.id, r.label, r.basis]), [['virt', 'unjudged', 'none'], ['pvirt', 'unjudged', 'none']]);
+});
+
+test('dropoffs: a profile-less physical station is docked, as in the panel (no profiles at all: ?demo=1)', () => {
+  const st = [at('full', 50, {slots: 0}), at('free', 100, {slots: 3}), at('virt', 150, {slots: null, virtual: true})];
+  for (const profiles of [{}, null]) {
+    for (const s of st) assert.equal(isDocked(s, profiles), s.id !== 'virt');
+    const res = dropoffs(P, st, risks({}), profiles, 0.08, true, 10, NOW);
+    // no risk for 'free': no forecast, sorted as watch; 'full' has no free dock and is left out
+    assert.deepEqual(res.map((r) => [r.station.id, r.label, r.basis]), [['virt', 'unjudged', 'none'], ['free', null, 'model']]);
+    // beyond the horizon there is no usual rate to read: no forecast, no crash
+    assert.deepEqual(dropoffs(P, st, risks({}), profiles, 0.08, true, 40, NOW).map((r) => [r.station.id, r.label]),
+      [['virt', 'unjudged'], ['free', null]]);
+  }
+});
+
+test('stations empty or full now get a factual chip with no penalty', () => {
+  const off = {state: 'off', pEmpty: null, pFull: null};
+  // pick-up: full now beats a nearer one with no forecast
+  const picks = pickups(P, [at('unk', 50), at('fullnow', 200, {slots: 0})], risks({fullnow: off}), 0.08);
+  assert.deepEqual(picks.map((r) => [r.station.id, r.label]), [['fullnow', 'full-now'], ['unk', null]]);
+  // drop-off: empty now, judged by the model basis only
+  const st = [at('unk', 50), at('emptynow', 200, {bikes: 0})];
+  const profiles = {unk: prof(), emptynow: prof()};
+  const drops = dropoffs(P, st, risks({emptynow: off}), profiles, 0.08, true, 10, NOW);
+  assert.deepEqual(drops.map((r) => [r.station.id, r.label, r.basis]), [['emptynow', 'empty-now', 'model'], ['unk', null, 'model']]);
+  assert.deepEqual(dropoffs(P, st, risks({emptynow: off}), profiles, 0.08, true, 40, NOW).map((r) => r.label), ['low', 'low']);
+  assert.deepEqual(['full-now', 'empty-now'].map(chipText), ['full now', 'empty now']);
+});
+
+test('dropSubtitle follows the basis of the best drop-off', () => {
+  assert.equal(dropSubtitle([{basis: 'model'}, {basis: 'none'}]), DROP_SUBTITLE.model);
+  assert.equal(dropSubtitle([{basis: 'usual'}]), 'Usual chance of filling up at your arrival hour');
+  assert.equal(dropSubtitle([{basis: 'none'}, {basis: 'model'}]), 'Free docks now; the model does not judge free docks here');
+  assert.equal(dropSubtitle([]), null);
+  for (const s of Object.values(DROP_SUBTITLE)) assert.ok(!/%|\bwill\b/.test(s));
 });
 
 test('dropoffs beyond the model horizon use the usual hourly full rate', () => {

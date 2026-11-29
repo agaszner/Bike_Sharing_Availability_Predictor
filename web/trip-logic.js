@@ -6,7 +6,8 @@ export const BIKE_KMH = 15;
 export const DETOUR = 1.3; // street distance over straight-line distance
 export const MAX_WALK_M = 800;
 export const HORIZON_MIN = 30; // how far ahead the model predicts
-export const PENALTY = {low: 0, watch: 3, high: 8, unjudged: 0}; // minutes
+// 'full-now' / 'empty-now': the station is full or empty right now, a fact rather than a prediction
+export const PENALTY = {low: 0, watch: 3, high: 8, unjudged: 0, 'full-now': 0, 'empty-now': 0}; // minutes
 
 const rad = (d) => d * Math.PI / 180;
 export function distanceM(a, b) {
@@ -39,19 +40,28 @@ function rank(point, stations, keep, label, n) {
     .map(({r}) => r);
 }
 
+// As dockInfo in app-logic.js: the profile's dock flag, else a physical station reporting slots.
+export const isDocked = (s, profiles) => (profiles?.[s.id] ? Boolean(profiles[s.id].dock) : !s.virtual && s.slots != null);
+
+// stationRisk gives no probability for a station that is empty or full now ('off'): say that fact instead.
+const modelLabel = (r, key, threshold, nowLabel) => (r?.risk.state === 'off' ? nowLabel : riskLabel(r?.risk[key], threshold));
+
 export function pickups(point, stations, risks, thresholdEmpty, n = 3) {
+  // a pick-up has bikes, so 'off' means its docks are full
   return rank(point, stations, (s) => s.bikes >= 1,
-    (s) => ({label: riskLabel(risks.get(s.id)?.risk.pEmpty, thresholdEmpty)}), n);
+    (s) => ({label: modelLabel(risks.get(s.id), 'pEmpty', thresholdEmpty, 'full-now')}), n);
 }
 
-// A station without a profile counts as dockless (unjudged), as elsewhere in the app.
 export function dropoffs(point, stations, risks, profiles, thresholdFull, fullValidated, minutesAhead, now, n = 3) {
-  const docked = (s) => Boolean(profiles?.[s.id]?.dock);
+  const docked = (s) => isDocked(s, profiles);
   return rank(point, stations, (s) => !docked(s) || s.slots >= 1, (s) => {
     if (!fullValidated || !docked(s)) return {label: 'unjudged', basis: 'none'};
-    if (minutesAhead <= HORIZON_MIN) return {label: riskLabel(risks.get(s.id)?.risk.pFull, thresholdFull), basis: 'model'};
+    if (minutesAhead <= HORIZON_MIN) {
+      // a drop-off has free docks, so 'off' means it has no bikes
+      return {label: modelLabel(risks.get(s.id), 'pFull', thresholdFull, 'empty-now'), basis: 'model'};
+    }
     const h = Math.floor(localParts(new Date(now.getTime() + minutesAhead * 60000)).hour);
-    return {label: riskLabel(profiles[s.id].full[h], thresholdFull), basis: 'usual'};
+    return {label: riskLabel(profiles?.[s.id]?.full?.[h], thresholdFull), basis: 'usual'}; // no profile: no forecast
   }, n);
 }
 
@@ -74,7 +84,8 @@ export function planDrops(b, pick, stations, risks, profiles, thresholdFull, val
 
 // ---- Trip panel copy (no percentages) ----
 export const NO_FORECAST = 'no forecast';
-export const chipText = (label) => (label === 'low' || label === 'watch' || label === 'high' ? label : NO_FORECAST);
+const CHIP = {low: 'low', watch: 'watch', high: 'high', 'full-now': 'full now', 'empty-now': 'empty now'};
+export const chipText = (label) => CHIP[label] ?? NO_FORECAST;
 const walkText = (min) => `${Math.max(1, Math.round(min))} min walk`;
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export const pickFacts = (c) => `${walkText(c.walkMin)} · ${count(c.station.bikes, 'bike', 'bikes')}`;
@@ -90,4 +101,11 @@ export function basisNote(drops, validated) {
   if (!validated) return CITY_NOTE;
   return drops.some((d) => d.basis === 'usual') ? USUAL_NOTE : null;
 }
+// The drop-off subtitle follows the basis of the best (first) row.
+export const DROP_SUBTITLE = {
+  model: 'Chance of filling up in the next 30 minutes',
+  usual: 'Usual chance of filling up at your arrival hour',
+  none: 'Free docks now; the model does not judge free docks here',
+};
+export const dropSubtitle = (drops) => DROP_SUBTITLE[drops[0]?.basis] ?? null;
 export const shortName = (displayName) => displayName.split(',')[0].trim();

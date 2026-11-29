@@ -204,7 +204,7 @@ main { flex: 1; min-height: 0; }
 .tag { margin-left: 8px; padding: 0 6px; border-radius: 4px; background: rgba(255, 255, 255, .08); color: var(--ink); font-size: 11px; font-weight: 600; }
 .trip-cand .tag { color: var(--accent); background: rgba(56, 217, 169, .12); }
 .chip { align-self: center; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-.chip.low { background: rgba(81, 207, 102, .14); color: var(--ok); }
+.chip.low, .chip.full-now, .chip.empty-now { background: rgba(81, 207, 102, .14); color: var(--ok); }
 .chip.watch { background: rgba(255, 212, 59, .14); color: #FFD43B; }
 .chip.empty.high { background: rgba(255, 138, 76, .16); color: var(--empty); }
 .chip.full.high { background: rgba(177, 151, 252, .18); color: var(--full); }
