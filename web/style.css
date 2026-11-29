@@ -156,6 +156,16 @@ main { position: relative; flex: 1; min-height: 0; }
   font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
 }
 .map-wrap.replaying .map-foot .legend { display: none; }
+.timebar.whatif { flex-direction: column; align-items: stretch; gap: 10px; width: min(620px, calc(100% - var(--panel-w) - 3 * var(--gap))); padding: 12px 16px; }
+.wi-head { display: flex; align-items: center; gap: 10px; }
+.wi-delta { flex: 1; min-width: 0; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.wi-reset { padding: 5px 11px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--ink-2); font-size: 12px; }
+.wi-reset:hover { border-color: var(--accent); color: var(--ink); }
+.wi-controls { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 16px; }
+.wi-field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.wi-field b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+.wi-field input { width: 100%; margin: 0; accent-color: var(--accent); }
+.wi-note { color: var(--muted); font-size: 11px; }
 
 /* Floating time bar (Flows hour, Live map replay), centred in the map area left of the panel */
 .timebar {
@@ -539,6 +549,8 @@ main { position: relative; flex: 1; min-height: 0; }
   .slider { order: 3; flex-basis: 100%; }
   .replay { bottom: 46px; flex-wrap: nowrap; }
   .replay .slider { order: 0; flex-basis: auto; }
+  .timebar.whatif { width: calc(100% - 2 * var(--gap)); flex-wrap: nowrap; }
+  .wi-controls { grid-template-columns: 1fr; gap: 8px; }
   .trip-hint { left: 50%; }
 
   /* flows: map above the panel, the view scrolls */

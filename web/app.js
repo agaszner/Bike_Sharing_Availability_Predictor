@@ -9,6 +9,7 @@ import {mountFlows} from './flows.js';
 import {mountModel, mountTrack} from './model-view.js';
 import {mountIntro} from './intro.js';
 import {mountReplay} from './replay.js';
+import {mountWhatIf} from './whatif.js';
 import {mountTrip} from './trip.js';
 import {addBasemap} from './basemap.js';
 
@@ -353,8 +354,11 @@ $('#st-close').addEventListener('click', () => {
 });
 map.on('zoomend', () => paint(replayFrame)); // dot sizes follow the zoom
 
+// replay and What-if share the markers, so opening one closes the other; phones: the open sheet would cover the bar
 const replayBar = mountReplay($('#view-map .map-wrap'), {getState: () => state, paint,
-  onOpen: () => setSheet(false)}); // phones: the open sheet would cover the bar
+  onOpen: () => { whatIf.close(); setSheet(false); }});
+const whatIf = mountWhatIf($('#view-map .map-wrap'), {getState: () => state, paint,
+  onOpen: () => { replayBar.close(); setSheet(false); }});
 
 function renderTitle() {
   const s = state.stations.find((x) => x.id === state.selected);
@@ -423,6 +427,7 @@ function render() {
   renderPanel();
   renderStatus();
   trip.refresh();
+  whatIf.refresh();
 }
 
 async function loadStatic() {
@@ -464,6 +469,7 @@ async function loadLive() {
 function switchNetwork(network) {
   ++seq; // drop any in-flight response for the previous city
   replayBar.close();
+  whatIf.close();
   Object.assign(state, {network, stations: [], risks: new Map(), latest: null, weather: null, updated: null,
     failed: false, selected: null, replay: null, track: null});
   trip.reset();
