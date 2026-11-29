@@ -13,8 +13,8 @@ bike, and a track record checks the predictions of the last 3 hours against what
 
 ## Screenshots
 
-All screenshots were taken on 2026-11-29 between 01:00 and 01:02 (Europe/Budapest) from the site with the real model
-(trained on 2026-11-28) and live data. It was the middle of the night, so few stations had an alert.
+All screenshots were taken on 2026-11-29 between 01:00 and 01:02 (Europe/Budapest), the trip planner at 05:20, from
+the site with the real model (trained on 2026-11-28) and live data. It was the middle of the night, so few stations had an alert.
 
 **Intro**
 
@@ -34,8 +34,8 @@ probabilities and "Why?".*
 
 ![Trip from Westbahnhof to Stephansplatz in Wien with the cycling route](docs/screenshots/trip.png)
 
-*Taken at 01:00. A trip in Wien from Westbahnhof to Stephansplatz: pick-up and drop-off stations with their risk
-labels and the routed cycling path.*
+*Taken at 05:20. A trip in Wien from Westbahnhof to Stephansplatz: pick-up and drop-off stations with their risk
+labels (two of the pick-ups are full now) and the routed cycling path.*
 
 **Replay**
 
@@ -127,7 +127,8 @@ location** alone shows the nearby stations with a bike and their risk labels.
 
 The labels are "low" (below half of the target's alert threshold), "watch" (below the threshold) and "high" (at or
 above it). The trip view shows no percentages. A station without a prediction shows "no forecast" and is sorted as
-"watch".
+"watch". A station that is full or empty right now gets no prediction from the model, so the chip states that fact
+instead: "full now" for a pick-up, "empty now" for a drop-off, with no penalty.
 
 The drop-off prediction covers the next 30 minutes from now. If the walk to the pick-up station plus the ride takes
 longer, the drop-off labels come from the station's usual rate of filling up at the arrival hour (the `base`
@@ -158,13 +159,14 @@ The page re-runs the model in the browser at each snapshot of the last 3 hours (
 `latest/<network>.json`). For each station and snapshot it uses that snapshot's bike and dock counts, the lag
 features from the earlier snapshots and the current weather. It then labels the outcome from the later snapshots with
 the same rule as training (`add_labels`): positive if the station has 0 bikes (or 0 free docks) at any snapshot in
-the next 30 minutes, and no label if fewer than 2 snapshots fall in that window. The last two snapshots therefore
-have no label yet, and those from 20 to 30 minutes ago are labelled from a shorter look-ahead.
+the next 30 minutes, and no label if fewer than 2 snapshots fall in that window. Only snapshots at least 30 minutes
+older than the newest one are scored, so every scored snapshot has its full 30-minute look-ahead.
 
 The counting unit is one station at one 10-minute snapshot, per target, the same unit as the test-set metrics. A
 station that has an alert at three snapshots in a row counts as three alerts. Each target uses its own alert
 threshold. The result is shown as counts, for example "14 of 22 alerts came true" (precision) and "14 of 33 times
-a station was about to run empty, an alert was showing" (recall), next to the test-set precision and recall.
+a station was about to run empty, an alert was showing" (recall), next to the test-set precision and recall for the
+same city (for all cities where the city has no test figure, marked "all cities").
 
 The full version is the "Did it come true?" card at the top of the Model view, for the current city and both
 targets; the "fills up" row is left out where the model gives no "fills up" probability (Budapest). The Station
@@ -488,8 +490,7 @@ By city, PR-AUC
 - **The trip planner is approximate.** Walking times are straight-line distance × 1.3, not routed. Beyond 30 minutes
   the drop-off labels fall back to the station's usual rate, which knows nothing about the current situation.
 - **The track record is a small sample.** It covers 3 hours of one city and uses the current weather for every
-  past snapshot, so it shows how the model behaves right now, not a second test set. Snapshots from 20 to 30
-  minutes ago are labelled from a look-ahead shorter than 30 minutes, so some of them count as negative too early.
+  past snapshot, so it shows how the model behaves right now, not a second test set.
 - **Third-party services.** The live page depends on CityBikes, Open-Meteo, raw.githubusercontent.com (for the recent
   history), the OpenStreetMap tile server and unpkg.com (which serves Leaflet; without it no map renders). If
   CityBikes fails, the page says that live data is unavailable. If the recent history fails, the replay button is
