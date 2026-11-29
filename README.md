@@ -242,7 +242,8 @@ bottom, so the commute shows as a gradient.
 The Model view reports the test results of the current model. It opens with one card per target that says how many
 times the baseline's PR-AUC the model reaches, with both PR-AUC values as bars, and a card with the length of the test
 window. The "Did it come true?" card follows (see How to use it). Below are a precision-recall curve, a calibration
-plot and a per-city PR-AUC table that also shows gradient boosting, with the best score per city highlighted; then
+plot and a per-city PR-AUC table that also shows gradient boosting and the tested-but-unused neighbour features
+(see Tried and left out: neighbour stations), with the best score per city highlighted; then
 the map alert threshold with its test precision and recall, and the Brier score with its baseline; then three notes
 on what is predicted, what the model sees and how it is tested. The **Runs empty / Fills up** switch next to the
 charts changes the target of everything below it. Until the first successful training the view says that the model
@@ -462,6 +463,31 @@ of one window, I repeated the comparison with the data cut 3 and 6 days earlier.
 and from 0.096 to 0.123 for "runs empty", and from 0.189 to 0.235 and from 0.172 to 0.237 for "fills up".
 Candidates that added nothing on top of these: 1 / (bikes + 1) and 1 / (free docks + 1), the naive extrapolation
 bikes + `d30`, and the expected bike count in 30 minutes from `drift`.
+
+### Tried and left out: neighbour stations
+
+A rider who finds a station empty walks to the next one, so the state of nearby stations might help. On 2026-11-29 I
+added four features from the nearest stations (`features.neighbors` and `features.neighbor_features`): for each
+station, up to 3 other stations of the same network within 500 m (haversine, nearest first), and at the same
+snapshot their mean fill (`nb_fill`), the share with no bike (`nb_empty`), the share of docked ones with no free
+dock (`nb_full`) and their mean 10-minute change (`nb_d10`); a station without a neighbour with data gets its own
+fill and zeros. The bar for deploying them was set before the second variant was read: both targets better by at
+least 0.005 PR-AUC overall.
+
+Test window 2026-11-26 04:50 to 2026-11-29 14:20 UTC, logistic regression with the same alert-threshold rule:
+
+| Version | PR-AUC empty | PR-AUC full | Gradient boosting empty / full |
+|---|---|---|---|
+| 16 local features (deployed) | 0.1126 | 0.1685 | 0.110 / 0.103 |
+| + 3 neighbours within 500 m | 0.1127 | 0.1682 | 0.081 / 0.112 |
+| + 5 neighbours within 800 m | 0.1129 | 0.1664 | 0.097 / 0.108 |
+
+Neither variant clears the bar, so the deployed model keeps its 16 local features. The coefficients point the
+sensible way (more empty neighbours, higher "runs empty" risk), but the station's own profile features (`base`,
+`drift`, `stock`) already carry most of that information, and gradient boosting got worse with them, a sign that
+for a flexible model they add mostly noise. Both sizes were compared on the same test window, so the table is a
+measurement, not a tuned result. Every training run still reports the 3-neighbour model as `pr_auc_nb`, shown as
+"+ Neighbours" in the Model view's city table and in a note under it.
 
 ### Browser/Python parity
 
