@@ -40,7 +40,7 @@ export function mountIntro(root, {model, profiles, onPick, demo = false}) {
   if (seen()) return;
   const behind = [document.querySelector('.top'), document.querySelector('main')];
   const [online, onlineBox] = counter('stations online in the four cities', 'online');
-  const [alerts, alertsBox] = counter('stations that may run empty or fill up in the next 30 min', 'alerts');
+  const [alerts, alertsBox] = counter('alerts right now: stations that may run empty or fill up in the next 30 min', 'alerts');
   const ratio = el('p', {class: 'ratio'}, '—');
   const primary = el('button', {type: 'button', class: 'go'}, 'Show me the map');
   const cities = NETWORKS.map((n) => {
@@ -97,7 +97,9 @@ export function mountIntro(root, {model, profiles, onPick, demo = false}) {
     const known = m && p ? ok.filter((r) => p[r.id]) : [];
     if (!known.length) return;
     const now = new Date(); // weather null: the model's mean weather
-    countUp(alerts, known.reduce((sum, r) => sum + countAlerts(
-      computeRiskMap(r.stations, p[r.id], r.latest, null, m, now, RISK_THRESHOLD), r.stations), 0));
+    const maps = known.map((r) => computeRiskMap(r.stations, p[r.id], r.latest, null, m, now, RISK_THRESHOLD));
+    // a model file that fits no station (e.g. another feature count) gives no probability at all: keep the dash
+    if (!maps.some((map) => [...map.values()].some(({risk}) => risk.pEmpty != null || risk.pFull != null))) return;
+    countUp(alerts, known.reduce((sum, r, i) => sum + countAlerts(maps[i], r.stations), 0));
   });
 }

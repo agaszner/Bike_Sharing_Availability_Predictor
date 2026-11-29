@@ -34,6 +34,15 @@ test('below threshold / 2: most negative groups with "keeps it safe" wording', (
   ]);
 });
 
+test('a target without a tuned threshold uses the 0.5 fallback', () => {
+  const {threshold, ...t} = target(0); // z = 2.505, p ≈ 0.92 ≥ 0.25: raises risk
+  assert.equal(threshold, 0.1);
+  assert.deepEqual(reasons(t, 'empty', names, x), [
+    {feature: 'stock', text: 'Only 4 bikes left for how busy it is'},
+    {feature: 'base', text: 'Often runs empty at this hour'},
+  ]);
+});
+
 test('correlated features are summed per group, n limits the list', () => {
   const t = {mean: [0, 0, 0, 0], std: [1, 1, 1, 1], coef: [1, 1, -0.5, 1], intercept: 0, threshold: 0.1};
   // bikes + stock = 2 - 0.5 = 1.5 in one group; hour_sin alone 1

@@ -1,5 +1,6 @@
 // Why a station's risk is what it is: per-feature logistic contributions, grouped and put into plain words. Pure.
 import {predict, features} from './predict.js';
+import {RISK_THRESHOLD} from './app-logic.js';
 
 const MIN_SIZE = 0.1;
 
@@ -38,7 +39,7 @@ export function contributions(target, x) {
 export function reasons(target, targetName, names, x, n = 3) {
   const p = predict(target, x);
   if (p === null) return [];
-  const up = p >= target.threshold / 2;
+  const up = p >= (target.threshold ?? RISK_THRESHOLD) / 2; // no tuned threshold: the 0.5 fallback
   const sums = {};
   contributions(target, x).forEach((c, i) => {
     const g = GROUP[names[i]];
