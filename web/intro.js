@@ -64,10 +64,11 @@ export function mountIntro(root, {model, profiles, onPick, demo = false}) {
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-labelledby', 'intro-title');
   root.replaceChildren(el('div', {class: 'intro-card glass'},
-    el('div', {class: 'brand'}, el('span', {class: 'dot', 'aria-hidden': 'true'}),
+    el('div', {class: 'brand'}, document.querySelector('.top .logo').cloneNode(true),
       el('h2', {id: 'intro-title'}, 'Bike Availability Predictor')),
     el('p', {class: 'lede'},
-      'Live bike-share map that predicts which stations may run empty or fill up in the next 30 minutes'),
+      'A live map of four Central European bike-share systems that flags the stations that may run out of bikes '
+        + 'or free docks in the next 30 minutes, before you walk there.'),
     el('div', {class: 'counters'}, onlineBox, alertsBox),
     demo ? el('p', {class: 'demo-note', role: 'note'}, DEMO_NOTE) : ratio,
     el('p', {class: 'pick muted'}, 'Open a city'),

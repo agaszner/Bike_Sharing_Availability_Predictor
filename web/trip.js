@@ -249,7 +249,7 @@ export function mountTrip(root, {map, getState, onSelect, onChange = () => {}, o
     const box = map.getContainer().getBoundingClientRect(), p = panel.getBoundingClientRect();
     const right = pos === 'absolute' ? Math.max(0, box.right - p.left) : 0;
     const below = pos === 'fixed' && panel.classList.contains('open') ? Math.max(0, box.bottom - p.top) : 0;
-    return {paddingTopLeft: [24, 24], paddingBottomRight: [24 + right, 24 + below]};
+    return {paddingTopLeft: [24, 24], paddingBottomRight: [24 + right, 24 + Math.max(below, right ? 72 : 0)]}; // 72: legend
   }
 
   render();
