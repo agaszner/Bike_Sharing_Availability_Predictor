@@ -148,3 +148,13 @@ def test_no_labelled_rows_still_writes_valid_files(tmp_path, steps):
     assert json.loads((out / "model.json").read_text()) == m
     assert set(json.loads((out / "profiles.json").read_text())) == {"n1", "n2"}
     assert json.loads((out / "fixtures.json").read_text()) == {"empty": [], "full": []}
+
+
+def test_metrics_include_the_neighbour_ablation_but_export_16_features(synthetic_data, tmp_path):
+    m = run(str(synthetic_data), str(tmp_path / "web"))
+    nb = m["metrics"]["all"]["empty"]["pr_auc_nb"]
+    assert isinstance(nb, float) and 0 < nb <= 1
+    assert m["metrics"]["n1"]["empty"]["pr_auc_nb"] is not None
+    assert len(m["targets"]["empty"]["coef"]) == len(FEATURES) == 16
+    profiles = json.loads((tmp_path / "web" / "profiles.json").read_text())
+    assert "nb" not in profiles["n1"]["n1-s0"]

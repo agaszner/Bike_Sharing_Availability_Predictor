@@ -3,7 +3,8 @@ import math
 import numpy as np
 import pandas as pd
 
-from model.features import FEATURES, add_labels, add_lags, build_matrix, build_profiles, oof_profile_features
+from model.features import (FEATURES, add_labels, add_lags, build_matrix, build_profiles, neighbor_features, neighbors,
+                            oof_profile_features)
 
 T0 = pd.Timestamp("2026-11-16 07:00", tz="UTC")
 
@@ -144,3 +145,40 @@ def test_profile_activity_ignores_gaps_and_falls_back_to_default():
     assert p["a"]["drift"][8] == -0.2 and p["a"]["turnover"][8] == 0.2
     assert p["b"]["turnover"][8] == 0.0
     assert p["_default"]["turnover"][8] == 0.1 and p["a"]["turnover"][3] == p["_default"]["turnover"][3]
+
+
+M_PER_DEG_LAT = 6371000 * math.pi / 180
+
+
+def located(rows):
+    """stations_df rows from (network, station_id, metres north of 47.5 N)."""
+    return pd.DataFrame([{"network": n, "station_id": sid, "name": sid, "lat": 47.5 + m / M_PER_DEG_LAT, "lon": 19.0,
+                          "virtual": False} for n, sid, m in rows])
+
+
+def test_neighbors_nearest_within_radius_ties_by_id():
+    st = located([("n", "a", 0), ("n", "d", 200), ("n", "c", 200), ("n", "b", 100), ("n", "e", 300), ("n", "far", 900),
+                  ("o", "x", 50)])
+    nb = neighbors(st)
+    assert nb[("n", "a")] == ["b", "c", "d"]        # 3 nearest; c before d at the same distance; e is 4th
+    assert nb[("n", "far")] == []                   # nearest (e) is 600 m away: outside 500 m
+    assert "x" not in nb[("n", "a")]                # never another network
+    assert nb[("o", "x")] == []
+
+
+def test_neighbor_features_same_ts_and_fallback():
+    df = add_lags(pd.concat([
+        snap([0, 10], [5, 5], slots=[5, 5], station="a"),
+        snap([0, 10], [0, 2], slots=[10, 8], station="b"),
+        snap([0], [10], slots=[0], station="c"),               # missing at minute 10
+        snap([0, 10], [3, 3], slots=[1, 1], station="z", network="m"),
+    ], ignore_index=True))
+    st = located([("n", "a", 0), ("n", "b", 10), ("n", "c", 20), ("m", "z", 0)])
+    profiles = build_profiles(add_labels(df), st)
+    assert profiles["n"]["a"]["nb"] == ["b", "c"]
+    f = neighbor_features(df, profiles)
+    a0, a1 = df.index[(df.station_id == "a")]
+    assert f.loc[a0].tolist() == [0.5, 0.5, 0.5, 0.0]      # b 0/10 and c 10/10 (no free dock)
+    assert f.loc[a1].tolist() == [0.2, 0.0, 0.0, 2.0]      # c has no snapshot: only b, which gained 2 bikes
+    z0 = df.index[df.station_id == "z"][0]
+    assert f.loc[z0].tolist() == [0.75, 0.0, 0.0, 0.0]     # no neighbour: own fill 3/4, the rest 0

@@ -4,6 +4,9 @@ import pandas as pd
 
 FEATURES = ["bikes", "slots", "cap", "fill", "d10", "d30", "hour_sin", "hour_cos", "is_weekend", "base",
             "temp", "precip", "wind", "drift", "stock", "dock_stock"]
+# Tested on 2026-11-29 and not deployed (no gain on the test days): train.py reports the model with them as
+# pr_auc_nb. See the README, "Neighbour features".
+NEIGHBOR = ["nb_fill", "nb_empty", "nb_full", "nb_d10"]
 TZ = "Europe/Budapest"
 LABELS = {"empty": "empty_30", "full": "full_30"}
 WEATHER = ["temp", "precip", "wind"]
@@ -11,6 +14,9 @@ HORIZON = pd.Timedelta(minutes=30)
 ACTIVITY = ("drift", "turnover")      # per station and local hour: mean signed / absolute bike change per minute
 MAX_STEP = pd.Timedelta(minutes=20)   # snapshot pairs further apart are not one step
 TURNOVER_MIN = 0.01                   # bikes per minute; floor so that a quiet station's stock stays finite
+NB_K = 3                              # neighbours per station
+NB_RADIUS_M = 500                     # farthest neighbour, metres
+EARTH_R_M = 6371000
 
 
 def _cum(x):
@@ -59,6 +65,54 @@ def add_lags(df):
     return df.assign(d10=_lag(df, 10, 5, 20, lo_open=False), d30=_lag(df, 30, 20, 45, lo_open=True))
 
 
+def neighbors(stations_df):
+    """(network, station_id) -> ids of up to NB_K other stations of the same network within NB_RADIUS_M (haversine),
+    nearest first, ties by id. The browser reads these lists from profiles.json instead of recomputing them."""
+    out = {}
+    for net, g in stations_df.groupby("network", sort=False):
+        ids = g.station_id.astype(str).to_numpy()
+        lat, lon = np.radians(g.lat.to_numpy(float)), np.radians(g.lon.to_numpy(float))
+        h = (np.sin((lat[:, None] - lat[None, :]) / 2) ** 2
+             + np.cos(lat[:, None]) * np.cos(lat[None, :]) * np.sin((lon[:, None] - lon[None, :]) / 2) ** 2)
+        dist = 2 * EARTH_R_M * np.arcsin(np.sqrt(np.clip(h, 0, 1)))
+        for i, sid in enumerate(ids):
+            near = sorted((dist[i, j], ids[j]) for j in np.flatnonzero(dist[i] <= NB_RADIUS_M) if j != i)
+            out[(net, sid)] = [s for _, s in near[:NB_K]]
+    return out
+
+
+def neighbor_features(df, profiles):
+    """nb_fill, nb_empty, nb_full, nb_d10 for every row of `df` (which needs d10), from the station's profile `nb`
+    list and the neighbours' snapshots at the same ts; a neighbour without one is left out. Neighbour cap and dock
+    come from its profile, else max(1, bikes + slots) and not dock. No neighbour with data: nb_fill is the row's
+    own fill, the others 0."""
+    links = pd.DataFrame([(n, s, nb) for n, p in profiles.items() for s, sp in p.items() if s != "_default"
+                          for nb in sp.get("nb", [])], columns=["network", "station_id", "nb_id"])
+    rows = pd.DataFrame({"network": df.network.astype(str).to_numpy(), "station_id": df.station_id.astype(str).to_numpy(),
+                         "ts": df.ts.to_numpy(), "_row": np.arange(len(df))})
+    vals = rows[["network", "station_id", "ts"]].rename(columns={"station_id": "nb_id"}).assign(
+        bikes=df.bikes.to_numpy(float), slots=df.slots.to_numpy(float), d10=df.d10.to_numpy(float))
+    m = rows.merge(links, on=["network", "station_id"]).merge(vals, on=["network", "nb_id", "ts"])
+
+    def prof_of(net, sid):
+        return profiles.get(net, {}).get(sid)
+
+    nb_prof = [prof_of(n, s) for n, s in zip(m.network, m.nb_id)]
+    slots0 = m.slots.fillna(0).to_numpy()
+    cap = np.array([p["cap"] if p else max(1.0, b + s) for p, b, s in zip(nb_prof, m.bikes, slots0)], float)
+    dock = np.array([bool(p and p["dock"]) for p in nb_prof], bool)
+    agg = pd.DataFrame({"_row": m._row, "nb_fill": np.clip(m.bikes / cap, 0, 1), "nb_empty": (m.bikes == 0) * 1.0,
+                        "nb_full": (dock & (m.slots == 0).to_numpy()) * 1.0, "nb_d10": m.d10}).groupby("_row").mean()
+
+    bikes, slots = df.bikes.to_numpy(float), df.slots.fillna(0).to_numpy(float)
+    own = [prof_of(n, s) for n, s in zip(rows.network, rows.station_id)]
+    own_cap = np.array([p["cap"] if p else max(1.0, b + s) for p, b, s in zip(own, bikes, slots)], float)
+    out = pd.DataFrame({"nb_fill": np.clip(bikes / own_cap, 0, 1), "nb_empty": 0.0, "nb_full": 0.0, "nb_d10": 0.0})
+    out.loc[agg.index, NEIGHBOR] = agg[NEIGHBOR].to_numpy()
+    out.index = df.index
+    return out
+
+
 def build_profiles(train_df, stations_df):
     """Per network: `_default` hourly target rates and activity, and per station cap, dock, hourly rates and
     hourly activity (gaps → default). cap and dock use all training rows; a station missing from `stations_df`
@@ -70,6 +124,7 @@ def build_profiles(train_df, stations_df):
                         cap=train_df.bikes + train_df.slots.fillna(0), nan_slots=train_df.slots.isna())
     st = t.groupby(["network", "station_id"]).agg(cap=("cap", "max"), nan_slots=("nan_slots", "any"))
     virtual = stations_df.set_index(["network", "station_id"]).virtual
+    nb = neighbors(stations_df)
     st["dock"] = [not bool(virtual.get(k, True)) and not bool(ns) for k, ns in zip(st.index, st.nan_slots)]
     dock_row = st.dock.reindex(pd.MultiIndex.from_frame(t[["network", "station_id"]])).to_numpy(bool)
     t["empty_30"] = t.empty_30.where((t.bikes > 0).to_numpy())
@@ -102,6 +157,7 @@ def build_profiles(train_df, stations_df):
         out[net][sid] = {
             "cap": int(max(1, row.cap)),
             "dock": bool(row.dock),
+            "nb": nb.get((net, sid), []),
             **{name: r[col].reindex(range(24)).fillna(pd.Series(default[name])).tolist()
                for name, col in hourly.items()},
         }

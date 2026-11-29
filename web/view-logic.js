@@ -86,6 +86,19 @@ export function polyPoints(points, box) {
   return points.map(([x, y]) => `${r(box.x + x * box.w)},${r(box.y + box.h - y * box.h)}`).join(' ');
 }
 
+const delta = (v) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(4)}`;
+// The neighbour-station ablation (train.py pr_auc_nb) next to the deployed model; null without both scores.
+export function neighbourNote(model) {
+  const part = (t, name) => {
+    const m = targetMetrics(model, 'all', t);
+    return Number.isFinite(m?.pr_auc) && Number.isFinite(m?.pr_auc_nb)
+      ? `${m.pr_auc_nb.toFixed(3)} for ${name} (${delta(m.pr_auc_nb - m.pr_auc)})` : null;
+  };
+  const parts = [part('empty', 'runs empty'), part('full', 'fills up')].filter(Boolean);
+  if (!parts.length) return null;
+  return `With them the test PR-AUC is ${parts.join(' and ')}. No measurable gain, so the map does not use them.`;
+}
+
 export const fmtMetric = (v, digits = 2) => (Number.isFinite(v) ? v.toFixed(digits) : '—');
 export const fmtCount = (n) => (Number.isFinite(n) ? n.toLocaleString('en-GB') : '—');
 

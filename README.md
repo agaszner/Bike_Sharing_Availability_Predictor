@@ -13,8 +13,9 @@ bike, and a track record checks the predictions of the last 3 hours against what
 
 ## Screenshots
 
-All screenshots were taken on 2026-11-29 between 14:41 and 14:43 (Europe/Budapest), after the UI refresh, from the
-site with the real model (trained on 2026-11-29) and live data, in headless Chrome at 1440 × 900 px.
+All screenshots were taken on 2026-11-29 (Europe/Budapest) from the site with the real model (trained on
+2026-11-29) and live data, in headless Chrome at 1440 × 900 px: most between 14:41 and 14:43, the What-if,
+Rebalance and Model screenshots at 15:57.
 
 **Intro**
 
@@ -45,6 +46,20 @@ labels (two of the pick-ups are full now) and the routed cycling path.*
 *Taken at 14:42. The replay bar open on the Ljubljana map, showing the model's verdict at the 12:00 snapshot, next to
 the city overview in the panel.*
 
+**What if…**
+
+![What-if bar on the Ljubljana map at Monday 08:57](docs/screenshots/whatif.png)
+
+*Taken at 15:57. The What-if bar set to +17 h (Monday 08:57) with the live weather: the map shows what the model
+would say then, and the bar counts the change in alerts.*
+
+**Rebalance**
+
+![Van run with numbered stops on the Ljubljana map](docs/screenshots/rebalance.png)
+
+*Taken at 15:57. A 20-bike van run in Ljubljana: 11 stops, 25 bikes moved, and the model re-run on the moved counts
+gives 7 alerts instead of 13.*
+
 **Flows**
 
 ![Flows view of Budapest at 08:00 on an average weekday with zone circles, arrows, the hour's movers and the heatmap](docs/screenshots/flows.png)
@@ -55,7 +70,7 @@ the city overview in the panel.*
 
 ![Model view with the baseline ratios, the "Did it come true?" card and the charts](docs/screenshots/model.png)
 
-*Taken at 14:42. The Model view for Ljubljana: how many times the baseline each target's PR-AUC is, then the "Did it
+*Taken at 15:57. The Model view for Ljubljana: how many times the baseline each target's PR-AUC is, then the "Did it
 come true?" card for the last 3 hours.*
 
 **Phone**
@@ -118,8 +133,8 @@ training rows, and the Model view shows it with the precision and recall it give
 rare (well under 1 % of rows), so the thresholds are far below 50 %, and an orange or blue dot means "clearly
 higher risk than usual", not "probably". A model file without thresholds falls back to 0.5.
 
-Hovering a dot shows its name, bike count and state. The panel has two tabs, **Station** and **Trip planner** (see
-Trip planner). With no station selected, the **Station** tab shows the city right now: stations online, stations
+Hovering a dot shows its name, bike count and state. The panel has three tabs, **Station**, **Trip planner** (see
+Trip planner) and **Rebalance** (see Rebalance). With no station selected, the **Station** tab shows the city right now: stations online, stations
 empty or full now, and how many may run empty or fill up (a dash before the model has loaded, and "fill-up not
 forecast here" where no station has docks, as in Budapest). Below are the five stations with the highest predicted
 probability, each with what it may do and the percentage (coloured when it is an alert); clicking one selects it.
@@ -142,7 +157,7 @@ The × button (or choosing nothing in the picker) goes back to the city overview
 
 ### Trip planner
 
-The **Trip** tab plans a ride from A (**From**) to B (**To**). Each point is set by an address search (Nominatim,
+The **Trip planner** tab plans a ride from A (**From**) to B (**To**). Each point is set by an address search (Nominatim,
 sent only when the search is submitted, limited to the area around the current city), by **Pick on map** followed
 by a click on the map, or, for From, by **Use my location** (the browser's geolocation). **Swap** exchanges the two
 points. With only From set, the panel lists the best stations to pick up a bike near that point, so **Use my
@@ -216,6 +231,43 @@ seconds; with reduced motion the replay does not start playing by itself. The li
 minute while the bar is open, and the bar keeps the snapshot it shows. Esc or the close button returns the map to
 live.
 
+### What if…
+
+The **What if…** button next to **Replay last 3 hours** opens a bar that re-runs the model, in the browser, under
+other conditions: **Time** from now to 24 hours ahead in 1-hour steps (shown as "+17 h · Mon 08:57"), **Rain** from
+0 to 5 mm/h and **Temperature** from −10 to 35 °C, starting from the current weather. The markers recolour at once,
+and the bar says how the alerts change, for example "Alerts 13 → 12 · may run empty −1 · may fill up ±0".
+**Reset** returns to now and the current weather; Esc or the close button returns the map to live. The replay and
+the What-if bar share the markers, so opening one closes the other, and the panel keeps showing live data.
+
+The bike counts stay as they are now: the model has no forecast of future counts. At "Now" the recent snapshots give
+the 10- and 30-minute changes, so with the current weather the map is exactly the live map. A later hour has no
+snapshots yet, so each station's usual change at that hour (its `drift` profile × 10 and × 30 minutes) stands in
+for them. Setting those changes to 0 instead made rush hour look calmer than the night, because the model leans on
+recent changes. The bar says that this is what the model would say, not a forecast.
+
+### Rebalance
+
+The **Rebalance** tab plans one van run that moves bikes from stations with spare bikes to stations with a "may run
+empty" alert, then re-runs the model on the moved counts. **Van holds** picks 10, 20 or 30 bikes (20 by default).
+
+- **Where bikes are needed:** every station with a "may run empty" alert, up to 40 % of its capacity.
+- **Where bikes are taken:** stations with a "may fill up" alert, and stations with no alert, a "runs empty"
+  probability below half its threshold and more than 70 % full; each keeps 60 % of its capacity, and a station with
+  fewer than 3 spare bikes is skipped.
+- **The run:** it starts at the station with the most spare bikes. While the van has bikes it drives to the nearest
+  station that needs some; when it is empty, or when the next station needs more than it carries and a station with
+  spare bikes is nearer, it picks up there first. It never takes more than the stations still need, so every bike it
+  picks up is dropped. At most 12 stops; ties go by station id.
+
+The panel shows the alerts in the city before and after (for example "13 → 7"), the number of stops, bikes moved and
+the length in straight lines (no road routing), and the stops in order; clicking one selects the station. The map
+draws the stops as numbered pins (blue rim: pick up, orange rim: drop) joined by a moving dashed line. For the "after"
+count the model is re-run with each moved station's recent snapshots shifted by the same number of bikes, so the
+10- and 30-minute changes stay as observed and the van does not look like a sudden gain. The panel says that the
+result is the model's opinion of the new counts, not a promise. With no alert there is nothing to plan, and without
+a station that has spare bikes the panel says so.
+
 ### Phone layout
 
 Below 900 px width, the city and view switches become two drop-down lists next to the logo, the status line moves
@@ -242,7 +294,8 @@ bottom, so the commute shows as a gradient.
 The Model view reports the test results of the current model. It opens with one card per target that says how many
 times the baseline's PR-AUC the model reaches, with both PR-AUC values as bars, and a card with the length of the test
 window. The "Did it come true?" card follows (see How to use it). Below are a precision-recall curve, a calibration
-plot and a per-city PR-AUC table that also shows gradient boosting, with the best score per city highlighted; then
+plot and a per-city PR-AUC table that also shows gradient boosting and the tested-but-unused neighbour features
+(see Tried and left out: neighbour stations), with the best score per city highlighted; then
 the map alert threshold with its test precision and recall, and the Brier score with its baseline; then three notes
 on what is predicted, what the model sees and how it is tested. The **Runs empty / Fills up** switch next to the
 charts changes the target of everything below it. Until the first successful training the view says that the model
@@ -463,6 +516,31 @@ and from 0.096 to 0.123 for "runs empty", and from 0.189 to 0.235 and from 0.172
 Candidates that added nothing on top of these: 1 / (bikes + 1) and 1 / (free docks + 1), the naive extrapolation
 bikes + `d30`, and the expected bike count in 30 minutes from `drift`.
 
+### Tried and left out: neighbour stations
+
+A rider who finds a station empty walks to the next one, so the state of nearby stations might help. On 2026-11-29 I
+added four features from the nearest stations (`features.neighbors` and `features.neighbor_features`): for each
+station, up to 3 other stations of the same network within 500 m (haversine, nearest first), and at the same
+snapshot their mean fill (`nb_fill`), the share with no bike (`nb_empty`), the share of docked ones with no free
+dock (`nb_full`) and their mean 10-minute change (`nb_d10`); a station without a neighbour with data gets its own
+fill and zeros. The bar for deploying them was set before the second variant was read: both targets better by at
+least 0.005 PR-AUC overall.
+
+Test window 2026-11-26 04:50 to 2026-11-29 14:20 UTC, logistic regression with the same alert-threshold rule:
+
+| Version | PR-AUC empty | PR-AUC full | Gradient boosting empty / full |
+|---|---|---|---|
+| 16 local features (deployed) | 0.1126 | 0.1685 | 0.110 / 0.103 |
+| + 3 neighbours within 500 m | 0.1127 | 0.1682 | 0.081 / 0.112 |
+| + 5 neighbours within 800 m | 0.1129 | 0.1664 | 0.097 / 0.108 |
+
+Neither variant clears the bar, so the deployed model keeps its 16 local features. The coefficients point the
+sensible way (more empty neighbours, higher "runs empty" risk), but the station's own profile features (`base`,
+`drift`, `stock`) already carry most of that information, and gradient boosting got worse with them, a sign that
+for a flexible model they add mostly noise. Both sizes were compared on the same test window, so the table is a
+measurement, not a tuned result. Every training run still reports the 3-neighbour model as `pr_auc_nb`, shown as
+"+ Neighbours" in the Model view's city table and in a note under it.
+
 ### Browser/Python parity
 
 The features are computed twice: in Python for training and in JavaScript for live use. Three checks keep the
@@ -657,6 +735,8 @@ The reviewer subagents found these problems before they reached `main`. Each one
 | `web/basemap.js` | the shared basemap: OpenFreeMap's dark vector style recoloured for MapLibre, or raster tiles without WebGL |
 | `web/backtest.js` | the model re-run over the last 3 hours and its labels, used by Did it come true? and the replay |
 | `web/replay.js` | the replay bar on the Live map |
+| `web/whatif.js`, `whatif-logic.js` | the What-if bar and its scenario logic |
+| `web/rebalance.js`, `rebalance-logic.js` | the Rebalance tab and the van-run planner |
 | `web/flows.js`, `model-view.js`, `view-logic.js` | the Flows and Model views and their pure helpers |
 | `docs/` | the design and implementation plans (`docs/superpowers/specs/`, `docs/superpowers/plans/`) and the README screenshots |
 | `.github/workflows/` | `collect.yml`, `train.yml`, `pages.yml` |

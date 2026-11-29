@@ -1,6 +1,7 @@
 // Model view: test-window metrics, precision-recall and calibration charts, per-city table. Every number is from state.model.
 import {NETWORKS, DEMO_NOTE, trackText, baselineRatios} from './app-logic.js';
-import {fmtMetric, fmtCount, isTrained, targetMetrics, polyPoints, testWindowText, testWindowDays} from './view-logic.js';
+import {fmtMetric, fmtCount, isTrained, targetMetrics, polyPoints, testWindowText, testWindowDays, neighbourNote}
+  from './view-logic.js';
 import {el, svg} from './dom.js';
 
 const CHART_W = 400;
@@ -78,17 +79,19 @@ function charts(model, m) {
 }
 
 function table(model) {
-  const cols = ['City', 'Stations', 'Model', 'Baseline', 'Gradient boosting'];
+  const cols = ['City', 'Stations', 'Model', 'Baseline', 'Boosting', '+ Neighbours'];
   const rows = NETWORKS.map((n) => {
     const m = targetMetrics(model, n.id, target);
     const best = Math.max(...[m?.pr_auc, m?.pr_auc_baseline, m?.pr_auc_hgb].filter(Number.isFinite));
     const score = (v) => el('td', {class: v === best ? 'best' : null}, fmtMetric(v));
     return el('tr', {}, el('th', {scope: 'row'}, n.name), el('td', {}, fmtCount(model.test_window?.stations?.[n.id])),
-      score(m?.pr_auc), score(m?.pr_auc_baseline), score(m?.pr_auc_hgb));
+      score(m?.pr_auc), score(m?.pr_auc_baseline), score(m?.pr_auc_hgb),
+      el('td', {class: 'ablation'}, fmtMetric(m?.pr_auc_nb)));
   });
   return el('section', {class: 'mbox'}, el('h3', {}, 'By city'),
     el('div', {class: 'table-wrap'}, el('table', {class: 'mtable'},
-      el('caption', {}, `PR-AUC, ${TARGETS[target]}; the best score per city is highlighted`),
+      el('caption', {}, `PR-AUC, ${TARGETS[target]}; the best deployed or baseline score per city is highlighted. Boosting: gradient boosting, offline. `
+        + '"+ Neighbours": the model plus 4 features of the nearest stations, tested and not used.'),
       el('thead', {}, el('tr', {}, ...cols.map((c) => el('th', {scope: 'col'}, c)))),
       el('tbody', {}, ...rows))));
 }
@@ -168,8 +171,11 @@ function render(root, state) {
       });
       return b;
     }));
-  const notes = NOTES.map(([h, p], i) => el('section', {class: 'mbox'}, el('h3', {}, el('span', {}, String(i + 1)), h),
-    el('p', {class: 'muted'}, p)));
+  const nb = neighbourNote(model);
+  const tried = nb ? [['Tried and left out: neighbour stations', 'The fill, emptiness, fullness and 10-minute change of '
+    + `the 3 nearest stations within 500 m. ${nb}`]] : [];
+  const notes = [...NOTES, ...tried].map(([h, p], i) => el('section', {class: 'mbox'},
+    el('h3', {}, el('span', {}, String(i + 1)), h), el('p', {class: 'muted'}, p)));
 
   root.replaceChildren(el('div', {class: 'model-page'},
     ...(demo ? [el('p', {class: 'demo-note', role: 'note'}, DEMO_NOTE)] : []),
@@ -184,7 +190,7 @@ function render(root, state) {
         el('span', {class: 'muted'}, `${fmtCount(win?.rows)} station snapshots in 4 cities, never used in training`))),
     trackCard(state),
     el('div', {class: 'section-title'}, el('h3', {}, `Curves and cities · ${TARGETS[target]}`), toggle),
-    el('div', {class: 'mgrid'}, ...charts(model, m), table(model)),
+    el('div', {class: 'mgrid charts'}, ...charts(model, m), table(model)),
     el('div', {class: 'section-title'}, el('h3', {}, `Alert threshold and calibration · ${TARGETS[target]}`)),
     el('div', {class: 'mcards'},
       card('Map alert at', Number.isFinite(model.targets[target]?.threshold)

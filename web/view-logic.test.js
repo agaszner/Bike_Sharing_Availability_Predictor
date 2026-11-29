@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {clockText, keepFrame, hourText, signed, zoneRadius, arrowWidth, heatColor, arrowPath, hasFlowData, polyPoints, fmtMetric, fmtCount,
-  isTrained, targetMetrics, testWindowText, testWindowDays, placeLabels, heatOrder, movers} from './view-logic.js';
+  isTrained, targetMetrics, testWindowText, testWindowDays, placeLabels, heatOrder, movers, neighbourNote} from './view-logic.js';
 
 test('hourText pads to HH:00', () => {
   assert.equal(hourText(8), '08:00');
@@ -158,4 +158,12 @@ test('movers lists the biggest losers and gainers of one hour', () => {
     leaving: [{name: 'c', v: -4}, {name: 'a', v: -1}],
     arriving: [{name: 'b', v: 3}, {name: 'e', v: 2}],
   });
+});
+
+test('neighbourNote compares the deployed model with the neighbour ablation, honestly signed', () => {
+  const model = {targets: {empty: {}, full: {}}, metrics: {all: {
+    empty: {pr_auc: 0.112579, pr_auc_nb: 0.112714}, full: {pr_auc: 0.16848, pr_auc_nb: 0.16815}}}};
+  assert.equal(neighbourNote(model), 'With them the test PR-AUC is 0.113 for runs empty (+0.0001) and 0.168 for '
+    + 'fills up (−0.0003). No measurable gain, so the map does not use them.');
+  assert.equal(neighbourNote({targets: {empty: {}}, metrics: {all: {empty: {pr_auc: 0.1}}}}), null);
 });
