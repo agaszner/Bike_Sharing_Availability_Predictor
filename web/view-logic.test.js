@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hourText, signed, zoneRadius, arrowWidth, heatColor, arrowPath, hasFlowData, polyPoints, fmtMetric, fmtCount,
+import {clockText, keepFrame, hourText, signed, zoneRadius, arrowWidth, heatColor, arrowPath, hasFlowData, polyPoints, fmtMetric, fmtCount,
   isTrained, targetMetrics, testWindowText, testWindowDays} from './view-logic.js';
 
 test('hourText pads to HH:00', () => {
@@ -36,13 +36,13 @@ test('arrowWidth scales linearly with amount', () => {
   assert.equal(arrowWidth(5, 0), 1.5);
 });
 
-test('heatColor is a diverging scale: white at 0, teal when arriving, orange when leaving', () => {
-  assert.equal(heatColor(0, 5), '#ffffff');
-  assert.equal(heatColor(3, 0), '#ffffff');
-  assert.equal(heatColor(5, 5), '#0c8599');
-  assert.equal(heatColor(-5, 5), '#e8590c');
-  assert.equal(heatColor(-9, 5), '#e8590c');
-  assert.equal(heatColor(2.5, 5), '#86c2cc'); // halfway from white to #0C8599
+test('heatColor is a diverging scale: dark at 0, teal when arriving, orange when leaving', () => {
+  assert.equal(heatColor(0, 5), '#1b2028');
+  assert.equal(heatColor(3, 0), '#1b2028');
+  assert.equal(heatColor(5, 5), '#22b8cf');
+  assert.equal(heatColor(-5, 5), '#ff8a4c');
+  assert.equal(heatColor(-9, 5), '#ff8a4c');
+  assert.equal(heatColor(2.5, 5), '#1f6c7c'); // halfway from #1B2028 to #22B8CF
   assert.equal(heatColor(-2.5, 5), heatColor(-2.5, -5)); // symmetric, sign of max ignored
 });
 
@@ -121,4 +121,17 @@ test('targetMetrics returns metrics only for a trained target', () => {
   assert.deepEqual(targetMetrics(model, 'mol-bubi', 'empty'), {pr_auc: 0.6});
   assert.equal(targetMetrics(model, 'wienmobil-rad', 'empty'), null);
   assert.equal(targetMetrics(null, 'all', 'empty'), null);
+});
+
+test('clockText is Budapest wall-clock HH:MM', () => {
+  assert.equal(clockText(Date.parse('2026-11-29T13:20:00Z')), '14:20'); // winter, UTC+1
+  assert.equal(clockText(Date.parse('2026-07-01T13:20:00Z')), '15:20'); // summer, UTC+2
+  assert.equal(clockText(Date.parse('2026-11-28T23:05:00Z')), '00:05'); // midnight is 00, not 24
+});
+
+test('keepFrame keeps the shown time across a refresh, else clamps the index', () => {
+  assert.equal(keepFrame([10, 20, 30], 1, [20, 30, 40]), 0); // same snapshot, shifted
+  assert.equal(keepFrame([10, 20, 30], 0, [20, 30, 40]), 0); // oldest dropped: clamp
+  assert.equal(keepFrame([10, 20, 30, 40], 3, [10, 20]), 1); // fewer frames: clamp to the last
+  assert.equal(keepFrame([10, 20], 1, [10, 20, 30]), 1);
 });

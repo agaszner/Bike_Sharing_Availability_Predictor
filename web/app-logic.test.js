@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {stationRisk} from './predict.js';
 import {NETWORKS, parseHash, weatherFrom, stationsFrom, historyFromLatest, riskInput, markerState, stateWords,
-  topRisk, statusText, dockInfo, subtitle, sparkPaths, stationOptions} from './app-logic.js';
+  topRisk, statusText, dockInfo, subtitle, sparkPaths, stationOptions, computeRiskMap, countAlerts, baselineRatios,
+  ratioText, trackText, UNKNOWN} from './app-logic.js';
 
 const synth = JSON.parse(fs.readFileSync(new URL('./predict.fixture.json', import.meta.url), 'utf8'));
 const MIN = 60000;
@@ -139,4 +140,60 @@ test('sparkPaths scales the last 3 hours into the box, null with fewer than 2 po
   assert.equal(sparkPaths([{t: n, bikes: 3}], n, 300, 60), null);
   const flat = sparkPaths([{t: n - 60 * MIN, bikes: 0}, {t: n, bikes: 0}], n, 300, 60);
   assert.equal(flat.line, 'M200,60 L300,60');
+});
+
+test('computeRiskMap scores every station, UNKNOWN when the model is unusable', () => {
+  const stations = [{id: 'n1-s0', bikes: 4, slots: 6}, {id: 'n1-s1', bikes: 0, slots: 10}];
+  const m = computeRiskMap(stations, synth.profiles.n1, null, null, synth.model, now, 0.5);
+  assert.equal(m.size, 2);
+  assert.equal(m.get('n1-s1').risk.state, 'off');
+  assert.deepEqual(m.get('n1-s0').history, []);
+  // no model: unknown, but a station with no bikes is still off (stationRisk checks that first)
+  const none = computeRiskMap(stations, synth.profiles.n1, null, null, null, now, 0.5);
+  assert.deepEqual(none.get('n1-s0').risk, UNKNOWN);
+  assert.equal(none.get('n1-s1').risk.state, 'off');
+  // a malformed model throws inside stationRisk and degrades to UNKNOWN
+  assert.equal(computeRiskMap(stations, synth.profiles.n1, null, null, {}, now, 0.5).get('n1-s0').risk, UNKNOWN);
+});
+
+test('countAlerts counts stations that may run empty or fill up', () => {
+  const r = (state) => ({risk: {state}});
+  const risks = new Map([['a', r('empty')], ['b', r('ok')], ['c', r('full')], ['d', r('off')]]);
+  const stations = ['a', 'b', 'c', 'd'].map((id) => ({id, bikes: 3}));
+  assert.equal(countAlerts(risks, stations), 2);
+});
+
+test('baselineRatios: PR-AUC over its baseline, null when untrained, missing or zero baseline', () => {
+  const model = {targets: {empty: {}, full: null}, metrics: {all: {empty: {pr_auc: 0.127, pr_auc_baseline: 0.0212},
+    full: {pr_auc: 0.19, pr_auc_baseline: 0.017}}}};
+  assert.deepEqual(baselineRatios(model), {empty: 6, full: null});
+  model.metrics.all.empty.pr_auc_baseline = 0;
+  assert.deepEqual(baselineRatios(model), {empty: null, full: null});
+});
+
+test('ratioText: both ratios side by side, one alone, null when neither is known', () => {
+  assert.equal(ratioText({empty: 6, full: 11.2}),
+    '6× better than the baseline at spotting stations that run empty · 11.2× for filling up');
+  assert.equal(ratioText({empty: 6, full: null}), '6× better than the baseline at spotting stations that run empty');
+  assert.equal(ratioText({empty: null, full: 3}), '3× better than the baseline at spotting stations that fill up');
+  assert.equal(ratioText({empty: null, full: null}), null);
+});
+
+test('trackText: how many alerts came true and how many events had an alert, per target', () => {
+  const rec = {alerts: 21, hits: 4, events: 9, caught: 5};
+  assert.equal(trackText(rec, 'empty'),
+    '4 of 21 alerts came true · 5 of 9 times a station was about to run empty, an alert was showing');
+  assert.equal(trackText(rec, 'full'),
+    '4 of 21 alerts came true · 5 of 9 times a station was about to fill up, an alert was showing');
+  assert.equal(trackText({alerts: 0, hits: 0, events: 9, caught: 0}, 'empty'),
+    'No alerts in the last 3 hours · 0 of 9 times a station was about to run empty, an alert was showing');
+  assert.equal(trackText({alerts: 21, hits: 0, events: 0, caught: 0}, 'empty'),
+    '0 of 21 alerts came true · no station ran empty in the last 3 hours');
+  assert.equal(trackText({alerts: 21, hits: 0, events: 0, caught: 0}, 'full'),
+    '0 of 21 alerts came true · no station filled up in the last 3 hours');
+  assert.equal(trackText({alerts: 0, hits: 0, events: 0, caught: 0}, 'empty'),
+    'No alerts and no station ran empty in the last 3 hours');
+  assert.equal(trackText({alerts: 0, hits: 0, events: 0, caught: 0}, 'full'),
+    'No alerts and no station filled up in the last 3 hours');
+  assert.equal(trackText(null, 'empty'), 'Not enough recent snapshots yet');
 });

@@ -1,4 +1,5 @@
 // Pure helpers for app.js: parsing fetched data, building stationRisk input, and display text. No DOM, no fetch.
+import {stationRisk} from './predict.js';
 
 const MIN = 60000;
 const LAG_WINDOW_MIN = 45;
@@ -11,6 +12,8 @@ export const NETWORKS = [
   {id: 'slovnaft-bajk', name: 'Bratislava', lat: 48.1486, lon: 17.1077},
 ];
 export const VIEWS = ['map', 'flows', 'model'];
+export const RISK_THRESHOLD = 0.5; // fallback when the model carries no tuned threshold
+export const LATEST_URL = 'https://raw.githubusercontent.com/agaszner/Bike_Sharing_Availability_Predictor/data/latest/';
 export const DEMO_NOTE = 'Synthetic demo data — these numbers are not real results.';
 
 export function parseHash(hash) {
@@ -52,6 +55,45 @@ export function riskInput(station, netProfiles, history, weather, now, threshold
   if (!netProfiles) return null;
   return {bikes: station.bikes, slots: station.slots, profile: netProfiles[station.id], defaults: netProfiles._default,
     history, weather, now, threshold};
+}
+
+export const UNKNOWN = {state: 'unknown', pEmpty: null, pFull: null};
+
+// Map of station id -> {risk, history}; history is every known snapshot (sparkline).
+export function computeRiskMap(stations, netProfiles, latest, weather, model, now, threshold) {
+  return new Map(stations.map((s) => {
+    const {all, recent} = historyFromLatest(latest, s.id, now.getTime());
+    const input = riskInput(s, netProfiles, recent, weather, now, threshold);
+    let risk = UNKNOWN;
+    try {
+      if (input) risk = stationRisk(input, model);
+    } catch { /* malformed model or profile: degrade to live counts */ }
+    return [s.id, {risk, history: all}];
+  }));
+}
+
+export function countAlerts(riskMap, stations) {
+  return stations.filter((s) => {
+    const st = markerState(riskMap.get(s.id)?.risk ?? UNKNOWN, s.bikes);
+    return st === 'empty' || st === 'full';
+  }).length;
+}
+
+// How many times better than the base-rate baseline each target's PR-AUC is, 1 decimal.
+export function baselineRatios(model) {
+  const ratio = (t) => {
+    const m = model?.metrics?.all?.[t];
+    if (!model?.targets?.[t] || !Number.isFinite(m?.pr_auc) || !m?.pr_auc_baseline) return null;
+    return Math.round(m.pr_auc / m.pr_auc_baseline * 10) / 10;
+  };
+  return {empty: ratio('empty'), full: ratio('full')};
+}
+
+// Intro copy: both targets side by side, so neither figure stands for the whole model alone.
+export function ratioText({empty, full}) {
+  if (empty == null) return full == null ? null : `${full}× better than the baseline at spotting stations that fill up`;
+  const text = `${empty}× better than the baseline at spotting stations that run empty`;
+  return full == null ? text : `${text} · ${full}× for filling up`;
 }
 
 export function markerState(risk, bikes) {
@@ -108,4 +150,18 @@ export function sparkPaths(points, nowMs, w, h) {
   const line = 'M' + xy.join(' L');
   const x0 = xy[0].split(',')[0], x1 = xy[xy.length - 1].split(',')[0];
   return {line, area: `${line} L${x1},${h} L${x0},${h} Z`};
+}
+
+// Track record copy (backtest.js trackRecord). The unit is one station at one snapshot, so it says "times", not
+// "stations". hits always equals caught there.
+const EVENT = {empty: ['run empty', 'ran empty'], full: ['fill up', 'filled up']};
+export function trackText(rec, target) {
+  if (!rec) return 'Not enough recent snapshots yet';
+  const [will, did] = EVENT[target];
+  const {alerts, hits, events, caught} = rec;
+  const none = `no station ${did} in the last 3 hours`;
+  if (!alerts && !events) return `No alerts and ${none}`;
+  const a = alerts ? `${hits} of ${alerts} alerts came true` : 'No alerts in the last 3 hours';
+  const e = events ? `${caught} of ${events} times a station was about to ${will}, an alert was showing` : none;
+  return `${a} · ${e}`;
 }
