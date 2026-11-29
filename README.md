@@ -218,7 +218,7 @@ live.
 
 ### Phone layout
 
-Below 760 px width, the city and view switches become two drop-down lists next to the logo, the status line moves
+Below 900 px width, the city and view switches become two drop-down lists next to the logo, the status line moves
 under them, and the panel becomes a bottom sheet over the map. Its collapsed row shows the selected station's name, the trip summary or a hint, and tapping it opens or
 closes the sheet. Selecting a station opens the sheet; picking a trip point on the map and opening the replay
 collapse it.

@@ -62,7 +62,7 @@ a { color: var(--accent); }
 .views { display: flex; align-self: stretch; gap: 4px; margin-left: auto; }
 .views button {
   position: relative; display: flex; align-items: center; gap: 7px; padding: 0 12px; color: var(--muted);
-  font-size: 14px; font-weight: 500;
+  font-size: 14px; font-weight: 500; white-space: nowrap;
 }
 .views button:hover { color: var(--ink); }
 .views button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
@@ -352,7 +352,7 @@ main { position: relative; flex: 1; min-height: 0; }
 .movers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 .movers section { min-width: 0; padding: 12px; border-radius: var(--r); background: var(--raise); }
 .movers h3 { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 12px; color: var(--ink-2); }
-.movers ol { display: grid; gap: 5px; list-style: none; font-size: 12px; }
+.movers ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; list-style: none; font-size: 12px; }
 .movers li { display: flex; justify-content: space-between; gap: 8px; }
 .movers li span:first-child { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .movers li span:last-child { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -489,8 +489,8 @@ main { position: relative; flex: 1; min-height: 0; }
   .brand-text { display: none; }
 }
 
-/* Phone */
-@media (max-width: 760px) {
+/* Phone and narrow tablet: below 900 px a floating panel would hide half the map */
+@media (max-width: 900px) {
   :root { --sheet-h: 64px; --gap: 10px; }
   .top { height: auto; flex-wrap: wrap; gap: 8px 10px; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); }
   .brand { flex: none; }
