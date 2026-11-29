@@ -1,6 +1,7 @@
 // Flows view: zone circles and net-flow arrows on a Leaflet map, hour slider with play, zone x hour heatmap.
 import {hourText, signed, zoneRadius, arrowWidth, heatColor, arrowPath, hasFlowData} from './view-logic.js';
 import {el, svg} from './dom.js';
+import {addBasemap} from './basemap.js';
 
 const HOURS = 24;
 const START_HOUR = 8;
@@ -69,11 +70,7 @@ function build(root) {
 
 function createMap() {
   const map = L.map(ui.dom.map, {zoomAnimation: !REDUCED, fadeAnimation: !REDUCED, markerZoomAnimation: !REDUCED});
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · '
-      + 'Data <a href="https://citybik.es">CityBikes</a>',
-  }).addTo(map);
+  addBasemap(map, 'Data <a href="https://citybik.es">CityBikes</a>');
   const pane = map.createPane('flows');
   pane.style.zIndex = PANE_Z;
   // One SVG at the pane origin drawn in layer-point coordinates: it pans with the map, is hidden by Leaflet

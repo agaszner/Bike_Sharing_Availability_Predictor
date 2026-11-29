@@ -2,38 +2,57 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0D1117">
   <title>Bike Availability Predictor</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2338D9A9'/%3E%3Ccircle cx='10' cy='19' r='5' fill='none' stroke='%23062A20' stroke-width='2.4'/%3E%3Ccircle cx='22' cy='19' r='5' fill='none' stroke='%23062A20' stroke-width='2.4'/%3E%3Cpath d='M10 19l5-8h5l2 8M15 11l-1.5-2.5' fill='none' stroke='%23062A20' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css"
+        integrity="sha384-Nq6PQ+9vJPvw7U/VfDELyrWoGQMsy0gi6QShhaSrGzkpF5KkM40csg2leky+YMTd" crossorigin="">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
-    <div class="brand"><span class="dot" aria-hidden="true"></span><h1>Bike Availability Predictor</h1></div>
-    <nav class="cities" aria-label="City">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="currentColor"/>
+        <g fill="none" stroke="#062A20" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="10" cy="19" r="5"/><circle cx="22" cy="19" r="5"/><path d="M10 19l5-8h5l2 8M15 11l-1.5-2.5"/>
+        </g>
+      </svg>
+      <div class="brand-text"><h1>Bike Availability Predictor</h1><span class="tagline">Empty or full in the next 30 min?</span></div>
+    </div>
+    <nav class="cities seg" aria-label="City">
       <button type="button" data-network="mol-bubi" aria-pressed="false">Budapest</button>
       <button type="button" data-network="wienmobil-rad" aria-pressed="false">Wien</button>
       <button type="button" data-network="bicikelj" aria-pressed="false">Ljubljana</button>
       <button type="button" data-network="slovnaft-bajk" aria-pressed="false">Bratislava</button>
     </nav>
     <nav class="views" aria-label="View">
-      <button type="button" data-view="map" aria-pressed="false">Live map</button>
-      <button type="button" data-view="flows" aria-pressed="false">Flows</button>
-      <button type="button" data-view="model" aria-pressed="false">Model</button>
+      <button type="button" data-view="map" aria-pressed="false">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M1.5 3.5l4-1.5 5 2 4-1.5v10l-4 1.5-5-2-4 1.5zM5.5 2v10M10.5 4v10"/></svg>
+        Live map</button>
+      <button type="button" data-view="flows" aria-pressed="false">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M2 5h9.5M9 2.5L11.5 5 9 7.5M14 11H4.5M7 8.5L4.5 11 7 13.5"/></svg>
+        Flows</button>
+      <button type="button" data-view="model" aria-pressed="false">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M2 14V9M6 14V5M10 14V7M14 14V2"/></svg>
+        Model</button>
     </nav>
-    <select id="city-select" aria-label="City">
-      <option value="mol-bubi">Budapest</option>
-      <option value="wienmobil-rad">Wien</option>
-      <option value="bicikelj">Ljubljana</option>
-      <option value="slovnaft-bajk">Bratislava</option>
-    </select>
-    <select id="view-select" aria-label="View">
-      <option value="map">Live map</option>
-      <option value="flows">Flows</option>
-      <option value="model">Model</option>
-    </select>
+    <div class="selects">
+      <select id="city-select" aria-label="City">
+        <option value="mol-bubi">Budapest</option>
+        <option value="wienmobil-rad">Wien</option>
+        <option value="bicikelj">Ljubljana</option>
+        <option value="slovnaft-bajk">Bratislava</option>
+      </select>
+      <select id="view-select" aria-label="View">
+        <option value="map">Live map</option>
+        <option value="flows">Flows</option>
+        <option value="model">Model</option>
+      </select>
+    </div>
     <p class="status" role="status"><span id="live-dot" class="live-dot off" aria-hidden="true"></span><span id="status-text">Loading live data…</span><span id="demo-badge" class="demo" hidden>Demo model</span></p>
   </header>
 
@@ -41,23 +60,25 @@
     <section id="view-map" class="view" aria-label="Live map">
       <div class="map-wrap">
         <div id="map" aria-label="Map of stations, coloured by predicted availability"></div>
-        <ul class="legend glass" aria-label="Legend">
-          <li><span class="swatch ok" aria-hidden="true"></span>Available</li>
-          <li><span class="swatch empty" aria-hidden="true"></span>May run empty within 30 min</li>
-          <li><span class="swatch full" aria-hidden="true"></span>May fill up within 30 min</li>
-          <li><span class="swatch off" aria-hidden="true"></span>Empty or full now</li>
-        </ul>
-        <button type="button" id="replay-open" class="replay-open glass" hidden>
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2v2.6h2.6M8 5v3l2 1.5"/></svg>
-          Replay last 3 hours
-        </button>
+        <div class="map-foot">
+          <button type="button" id="replay-open" class="replay-open glass" hidden>
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2v2.6h2.6M8 5v3l2 1.5"/></svg>
+            Replay last 3 hours
+          </button>
+          <ul class="legend glass" aria-label="Legend">
+            <li><span class="swatch ok" aria-hidden="true"></span>No alert</li>
+            <li><span class="swatch empty" aria-hidden="true"></span>May run empty</li>
+            <li><span class="swatch full" aria-hidden="true"></span>May fill up</li>
+            <li><span class="swatch off" aria-hidden="true"></span>Empty or full now</li>
+          </ul>
+        </div>
         <div id="replay" class="timebar replay glass" role="group" aria-label="Replay of the last 3 hours" hidden>
           <button type="button" class="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor"></path></svg></button>
           <div class="slider">
-            <p class="replay-note">Replay — map shows <strong class="replay-time"></strong>; the panel shows live data</p>
+            <p class="replay-note"><span class="replay-badge">Replay</span> map shows <strong class="replay-time"></strong> · panel stays live</p>
             <input id="replay-range" type="range" min="0" step="1" aria-label="Replay time">
           </div>
-          <button type="button" class="replay-close" aria-label="Close replay"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 4l8 8M12 4l-8 8"/></svg></button>
+          <button type="button" class="replay-close icon-btn" aria-label="Close replay"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </div>
       </div>
 
@@ -66,49 +87,59 @@
         <p id="demo-note" class="demo-note" role="note" hidden></p>
         <div class="tabs" role="tablist" aria-label="Panel">
           <button type="button" role="tab" id="tab-station" data-tab="station" aria-selected="true" aria-controls="pane-station">Station</button>
-          <button type="button" role="tab" id="tab-trip" data-tab="trip" aria-selected="false" aria-controls="pane-trip" tabindex="-1">Trip</button>
+          <button type="button" role="tab" id="tab-trip" data-tab="trip" aria-selected="false" aria-controls="pane-trip" tabindex="-1">Trip planner</button>
         </div>
         <div id="pane-station" role="tabpanel" aria-labelledby="tab-station">
           <div class="picker">
-            <label for="station-select">Station</label>
+            <label for="station-select">Find a station</label>
             <select id="station-select"><option value="">Choose a station…</option></select>
           </div>
-          <p id="hint" class="muted">Select a station on the map to see its details.</p>
+
+          <section id="overview" aria-labelledby="ov-title">
+            <h2 id="ov-title"></h2>
+            <p id="hint" class="muted">Select a station on the map to see its forecast.</p>
+            <ul id="ov-stats" class="stats" aria-label="Stations right now"></ul>
+            <section id="risk" hidden>
+              <h3 id="risk-title">Highest risk right now</h3>
+              <ol id="risk-list"></ol>
+            </section>
+            <a id="track-strip" class="track-strip" href="#" hidden></a>
+          </section>
 
           <section id="station" hidden>
-            <h2 id="st-name"></h2>
-            <p id="st-sub" class="muted"></p>
-            <div class="cards">
-              <div class="card"><span class="label">Bikes now</span><span id="st-bikes" class="num"></span></div>
-              <div class="card"><span class="label">Free docks</span><span id="st-free" class="num"></span></div>
+            <div class="st-head">
+              <div><h2 id="st-name"></h2><p id="st-sub" class="muted"></p></div>
+              <button type="button" id="st-close" class="icon-btn" aria-label="Back to the city overview"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 4l8 8M12 4l-8 8"/></svg></button>
+            </div>
+            <p id="st-verdict" class="verdict"></p>
+            <div class="fillbar" aria-hidden="true"><span class="fb-bikes"></span><span class="fb-free"></span></div>
+            <div class="counts">
+              <div><span id="st-bikes" class="num"></span><span class="label">bikes now</span></div>
+              <div><span id="st-free" class="num"></span><span class="label">free docks</span></div>
             </div>
             <div class="box">
               <h3>Next 30 minutes</h3>
               <p id="st-message" class="muted" hidden></p>
               <div id="row-empty" class="prow">
-                <div class="prow-head"><span>Runs out of bikes</span><span class="pct"></span></div>
-                <div class="track" aria-hidden="true"><div class="fill"></div></div>
+                <div class="prow-head"><span>Runs out of bikes</span><span class="tier"></span><span class="pct"></span></div>
+                <div class="track" aria-hidden="true"><div class="fill"></div><span class="thr"></span></div>
               </div>
               <div id="row-full" class="prow">
-                <div class="prow-head"><span>Fills up</span><span class="pct"></span></div>
-                <div class="track" aria-hidden="true"><div class="fill"></div></div>
+                <div class="prow-head"><span>Fills up</span><span class="tier"></span><span class="pct"></span></div>
+                <div class="track" aria-hidden="true"><div class="fill"></div><span class="thr"></span></div>
               </div>
+              <p id="thr-note" class="thr-note">The white tick is the alert threshold. Events are rare, so it sits far below 50 %.</p>
               <div id="st-why" hidden>
                 <h4>Why?</h4>
                 <ul></ul>
               </div>
             </div>
-            <h3>Bikes, last 3 hours</h3>
-            <svg id="spark" viewBox="0 0 320 60" preserveAspectRatio="none" role="img">
+            <div class="spark-head"><h3>Bikes, last 3 hours</h3><span id="spark-range" class="muted"></span></div>
+            <svg id="spark" viewBox="0 0 320 64" preserveAspectRatio="none" role="img">
               <path class="area"></path><path class="line" vector-effect="non-scaling-stroke"></path>
             </svg>
+            <div class="spark-axis" aria-hidden="true"><span>3 h ago</span><span>now</span></div>
             <p id="spark-empty" class="muted" hidden>No history yet</p>
-          </section>
-
-          <section id="risk" hidden>
-            <h3 id="risk-title"></h3>
-            <ol id="risk-list"></ol>
-            <p id="track-strip" class="muted" hidden></p>
           </section>
         </div>
         <div id="pane-trip" role="tabpanel" aria-labelledby="tab-trip" hidden></div>
@@ -123,6 +154,10 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"
+          integrity="sha384-GfxBM9x46BaAFxtCq39Fxir8fNZ4VDnwgfi6Kzi5/F1tAFsm0amuuV8kd+Pxzuf/" crossorigin=""></script>
+  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
+          integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

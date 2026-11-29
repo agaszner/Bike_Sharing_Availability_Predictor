@@ -165,3 +165,23 @@ export function trackText(rec, target) {
   const e = events ? `${caught} of ${events} times a station was about to ${will}, an alert was showing` : none;
   return `${a} · ${e}`;
 }
+
+// Station counts per map colour for the city overview; predicted: stations the model gave a verdict for.
+export function cityCounts(stations, risks) {
+  const c = {total: stations.length, predicted: 0, ok: 0, empty: 0, full: 0, off: 0};
+  for (const s of stations) {
+    const risk = risks.get(s.id)?.risk ?? UNKNOWN;
+    if (risk.state !== 'unknown') c.predicted++;
+    c[markerState(risk, s.bikes)]++;
+  }
+  return c;
+}
+
+// Panel headline. Thresholds sit far below 50 % and most real empties get no alert, so "ok" says "no alert",
+// never "fine" or "safe".
+export function verdict(risk, bikes) {
+  if (risk.state === 'unknown') return {kind: 'unknown', text: 'No prediction yet · live counts only'};
+  if (risk.state === 'off') return {kind: 'off', text: bikes === 0 ? 'Empty now' : 'Full now'};
+  return {kind: risk.state, text: {ok: 'No alert for the next 30 min', empty: 'Alert · may run empty within 30 min',
+    full: 'Alert · may fill up within 30 min'}[risk.state]};
+}

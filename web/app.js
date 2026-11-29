@@ -1,7 +1,8 @@
 // Page shell and Live map view: fetching, Leaflet markers, station panel, hash routing. Logic lives in app-logic.js.
 import {NETWORKS, parseHash, weatherFrom, stationsFrom, markerState, stateWords, topRisk, statusText, dockInfo,
   subtitle, sparkPaths, stationOptions, DEMO_NOTE, computeRiskMap, UNKNOWN, LATEST_URL,
-  RISK_THRESHOLD, riskInput, trackText} from './app-logic.js';
+  RISK_THRESHOLD, riskInput, trackText, cityCounts, verdict} from './app-logic.js';
+import {riskLabel, fullValidated} from './trip-logic.js';
 import {replay, trackRecord} from './backtest.js';
 import {explainStation} from './explain.js';
 import {mountFlows} from './flows.js';
@@ -9,11 +10,15 @@ import {mountModel, mountTrack} from './model-view.js';
 import {mountIntro} from './intro.js';
 import {mountReplay} from './replay.js';
 import {mountTrip} from './trip.js';
+import {addBasemap} from './basemap.js';
 
 export {NETWORKS};
 
 const REFRESH_MS = 60000;
-const COLORS = {ok: '#51CF66', empty: '#FF8A4C', full: '#B197FC', off: '#8E959C'}; // match the CSS --ok/--empty/--full/--off
+const COLORS = {ok: '#3FCB8B', empty: '#FF8A4C', full: '#4DABF7', off: '#7D8796'}; // match the CSS --ok/--empty/--full/--off
+const OUTLINE = '#0D1117'; // the basemap background: a dark rim keeps dots apart where they crowd
+const RADIUS = {ok: 4.5, empty: 7, full: 7, off: 4}; // calm map, loud alerts: only alerts are big
+const zoomScale = (z) => Math.min(1.35, Math.max(0.7, 1 + (z - 13) * 0.15));
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -45,18 +50,13 @@ const orNull = (p) => p.catch(() => null);
 // ---- Map ----
 const map = L.map('map', {preferCanvas: true, zoomAnimation: !REDUCED, fadeAnimation: !REDUCED,
   markerZoomAnimation: !REDUCED}).setView([city().lat, city().lon], 13);
-// CARTO dark_all now serves "API key required" tiles; OSM darkened in CSS (.leaflet-tile-pane) instead
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · '
-    + 'Live data <a href="https://citybik.es">CityBikes</a> · Weather <a href="https://open-meteo.com">Open-Meteo</a>',
-}).addTo(map);
+addBasemap(map, 'Live data <a href="https://citybik.es">CityBikes</a> · Weather <a href="https://open-meteo.com">Open-Meteo</a>');
 const renderer = L.canvas({padding: 0.5});
 const layer = L.layerGroup().addTo(map);
 map.createPane('pulses').style.zIndex = 390; // under the canvas markers (overlay pane, 400)
 const pulses = L.layerGroup().addTo(map); // alert rings, rebuilt with the markers
 const markers = new Map(); // station id -> circleMarker, current network only
-const halo = L.circleMarker([0, 0], {renderer, radius: 12, weight: 2, fill: false, interactive: false});
+const halo = L.circleMarker([0, 0], {renderer, radius: 13, weight: 2.5, fill: false, interactive: false});
 let replayFrame = null; // the time machine's frame the markers show, null for live
 
 // What the map shows for a station: its entry in the replay frame (null if it had no data then), else live.
@@ -85,7 +85,7 @@ function renderMarkers() {
     seen.add(s.id);
     let m = markers.get(s.id);
     if (!m) {
-      m = L.circleMarker([s.lat, s.lon], {renderer, radius: 6, weight: 4, opacity: 0.35, fillOpacity: 1})
+      m = L.circleMarker([s.lat, s.lon], {renderer, radius: RADIUS.ok, weight: 1.5, fillOpacity: 1})
         .bindTooltip((l) => tooltipNode(l.station), {direction: 'top', offset: [0, -6]})
         .on('click', () => {
           if (trip.isPicking()) return; // the click bubbles to the map, which sets the trip point
@@ -110,10 +110,16 @@ function paint(frame) {
   replayFrame = frame;
   pulses.clearLayers();
   const phase = `animation-delay: -${Date.now() % 2000}ms`; // rebuilt rings keep pulsing in step, not restarting
+  const k = zoomScale(map.getZoom());
   for (const m of markers.values()) {
     const s = m.station, st = shownState(s), faded = !shown(s); // faded: no data at that snapshot, a hollow grey ring
-    m.setStyle({color: COLORS[st], fillColor: COLORS[st], opacity: faded ? 0.8 : 0.35, fillOpacity: faded ? 0 : 1});
-    if (st === 'empty' || st === 'full') {
+    const alert = st === 'empty' || st === 'full';
+    // empty or full now (and no data) is a hollow ring: a fact, not a forecast
+    const hollow = faded || st === 'off';
+    m.setStyle({radius: RADIUS[st] * k, color: hollow ? COLORS.off : alert ? '#fff' : OUTLINE,
+      weight: hollow ? 2 : alert ? 2 : 1.5, opacity: 1, fillColor: COLORS[st], fillOpacity: hollow ? 0 : 1});
+    if (alert) m.bringToFront();
+    if (alert) {
       L.marker([s.lat, s.lon], {pane: 'pulses', interactive: false, keyboard: false,
         icon: L.divIcon({className: 'pulse-icon', html: `<span class="pulse ${st}" style="${phase}"></span>`,
           iconSize: [0, 0]})})
@@ -126,17 +132,26 @@ function paint(frame) {
 function renderHalo() {
   const s = state.stations.find((x) => x.id === state.selected);
   if (!s) { halo.remove(); return; }
-  halo.setLatLng([s.lat, s.lon]).setStyle({color: COLORS[shownState(s)]});
+  halo.setLatLng([s.lat, s.lon]).setStyle({color: '#fff', radius: RADIUS[shownState(s)] * zoomScale(map.getZoom()) + 6});
   if (!map.hasLayer(halo)) halo.addTo(map);
 }
 
 // ---- Panel ----
-function setRow(row, p) {
+// One probability row: the tier word (as the trip planner's labels), the percentage, a bar with the alert threshold tick.
+// validated false: the model has no test result for this target here, so no tier is claimed.
+const TRACK_MAX = 0.5; // the bar spans 0-50 %: thresholds and nearly all probabilities sit far below 50 %
+function setRow(row, p, threshold, validated = true) {
   row.hidden = p == null;
   if (p == null) return;
-  const pct = `${Math.round(p * 100)}%`;
-  row.querySelector('.pct').textContent = pct;
-  row.querySelector('.fill').style.width = pct;
+  const share = (v) => `${Math.min(100, v / TRACK_MAX * 100)}%`;
+  const tier = validated ? riskLabel(p, threshold) : 'unvalidated';
+  row.querySelector('.pct').textContent = `${Math.round(p * 100)} %`;
+  const t = row.querySelector('.tier');
+  t.textContent = tier === 'unvalidated' ? 'not validated here' : tier;
+  t.className = `tier ${tier}`;
+  row.querySelector('.fill').style.width = share(p);
+  row.querySelector('.fill').dataset.tier = tier;
+  row.querySelector('.thr').style.left = share(threshold);
 }
 
 function renderStation(s) {
@@ -150,23 +165,37 @@ function renderStation(s) {
   $('#st-sub').textContent = subtitle(city().name, zone, docks);
   $('#st-bikes').textContent = s.bikes ?? '—';
   $('#st-free').textContent = free ?? '—';
+  const v = verdict(risk, s.bikes);
+  $('#st-verdict').textContent = v.text;
+  $('#st-verdict').className = `verdict ${v.kind}`;
+  // bikes against free docks; a dockless station has no capacity to fill, so no bar
+  const fb = $('.fillbar');
+  fb.hidden = free == null || s.bikes + free === 0;
+  if (!fb.hidden) {
+    fb.querySelector('.fb-bikes').style.flexGrow = s.bikes;
+    fb.querySelector('.fb-free').style.flexGrow = free;
+  }
 
-  const message = risk.state === 'unknown' ? 'Prediction not available yet'
-    : risk.state === 'off' ? (s.bikes === 0 ? 'Already empty' : 'Already full') : '';
+  const message = risk.state === 'unknown' ? 'The model has not scored this station yet.'
+    : risk.state === 'off' ? 'Not scored: the model forecasts stations that still have bikes and free docks.' : '';
   $('#st-message').textContent = message;
   $('#st-message').hidden = !message;
-  setRow($('#row-empty'), message ? null : risk.pEmpty);
-  setRow($('#row-full'), message ? null : risk.pFull);
+  const th = (t) => state.model?.targets?.[t]?.threshold ?? RISK_THRESHOLD;
+  setRow($('#row-empty'), message ? null : risk.pEmpty, th('empty'));
+  setRow($('#row-full'), message ? null : risk.pFull, th('full'), fullValidated(state.model, state.network));
+  $('#thr-note').hidden = Boolean(message);
   const why = explainStation(riskInput(s, netProfiles, history, state.weather, state.risksAt, RISK_THRESHOLD),
     state.model, risk);
   $('#st-why').hidden = why.length === 0;
   $('#st-why ul').replaceChildren(...why.map(({text}) => Object.assign(document.createElement('li'), {textContent: text})));
 
   const now = Date.now();
-  const paths = sparkPaths([...history, {t: now, bikes: s.bikes}], now, 320, 60);
+  const paths = sparkPaths([...history, {t: now, bikes: s.bikes}], now, 320, 64);
   const svg = $('#spark');
   svg.hidden = !paths;
+  $('.spark-axis').hidden = !paths;
   $('#spark-empty').hidden = Boolean(paths);
+  $('#spark-range').textContent = '';
   if (paths) {
     const color = COLORS[markerState(risk, s.bikes)];
     svg.querySelector('.line').setAttribute('d', paths.line);
@@ -174,29 +203,54 @@ function renderStation(s) {
     svg.querySelector('.area').setAttribute('d', paths.area);
     svg.querySelector('.area').setAttribute('fill', color);
     const counts = [...history.map((h) => h.bikes), s.bikes];
+    $('#spark-range').textContent = `${Math.min(...counts)}–${Math.max(...counts)} bikes`;
     svg.setAttribute('aria-label',
       `Bikes over the last 3 hours, between ${Math.min(...counts)} and ${Math.max(...counts)}; now ${s.bikes}`);
   }
 }
 
+// City overview (nothing selected): counts per map colour, the highest-risk stations, the track record line.
+function renderOverview() {
+  $('#ov-title').textContent = `${city().name} right now`;
+  const c = cityCounts(state.stations, state.risks);
+  const scored = c.predicted > 0; // without a model every station would count as "no alert"
+  const stat = (cls, n, label) => {
+    const li = document.createElement('li');
+    li.className = `stat ${cls}`;
+    const num = Object.assign(document.createElement('span'), {className: 'num', textContent: n});
+    li.append(num, Object.assign(document.createElement('span'), {className: 'label', textContent: label}));
+    return li;
+  };
+  $('#ov-stats').hidden = !state.stations.length;
+  $('#ov-stats').replaceChildren(stat('all', c.total.toLocaleString('en-GB'), 'stations online'),
+    stat('off', c.off, 'empty or full now'),
+    stat('empty', scored ? c.empty : '—', 'may run empty'),
+    stat('full', scored ? c.full : '—', 'may fill up'));
+  renderRiskList();
+}
+
 function renderRiskList() {
-  const top = topRisk(state.stations.map((s) => ({station: s, risk: state.risks.get(s.id).risk})));
+  const top = topRisk(state.stations.map((s) => ({station: s, risk: state.risks.get(s.id).risk})), 5);
   $('#risk').hidden = top.length === 0;
-  $('#risk-title').textContent = `Most at risk in ${city().name}`;
   const list = $('#risk-list');
   const focusedId = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  const th = (t) => state.model?.targets?.[t]?.threshold ?? RISK_THRESHOLD;
   list.replaceChildren(...top.map(({station, kind, p}) => {
     const li = document.createElement('li');
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.dataset.id = station.id;
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = station.name;
+    const dot = Object.assign(document.createElement('span'), {className: `swatch ${kind}`});
+    dot.setAttribute('aria-hidden', 'true');
+    const name = Object.assign(document.createElement('span'), {className: 'name', textContent: station.name});
+    const what = Object.assign(document.createElement('span'), {className: 'what',
+      textContent: kind === 'empty' ? 'may run empty' : 'may fill up'});
     const pill = document.createElement('span');
-    pill.className = `pill ${kind}`;
-    pill.textContent = `${kind} ${Math.round(p * 100)}%`;
-    btn.append(name, pill);
+    pill.className = `pill ${kind} ${riskLabel(p, th(kind))}`;
+    pill.textContent = `${Math.round(p * 100)} %`;
+    const who = Object.assign(document.createElement('span'), {className: 'who'});
+    who.append(name, what);
+    btn.append(dot, who, pill);
     btn.addEventListener('click', () => {
       select(station.id);
       panToStation(station);
@@ -206,7 +260,11 @@ function renderRiskList() {
   }));
   const strip = $('#track-strip');
   strip.hidden = !state.track || !state.model?.targets?.empty;
-  if (!strip.hidden) strip.textContent = `Last 3 h: ${trackText(state.track.empty, 'empty')}`;
+  if (!strip.hidden) {
+    strip.href = `#${state.network}/model`;
+    strip.replaceChildren(Object.assign(document.createElement('strong'), {textContent: 'Did it come true? '}),
+      `Last 3 h: ${trackText(state.track.empty, 'empty')}`);
+  }
   // the rebuild (on select and on refresh) would otherwise drop keyboard focus to <body>
   if (focusedId) [...list.querySelectorAll('button')].find((b) => b.dataset.id === focusedId)?.focus();
 }
@@ -240,9 +298,14 @@ sheet.addEventListener('click', () => setSheet(sheet.getAttribute('aria-expanded
 // px of map the open sheet hides beyond its collapsed row; 0 on desktop, where the toggle is not rendered
 const sheetCover = () => (sheet.offsetParent && sheet.getAttribute('aria-expanded') === 'true'
   ? sheet.parentElement.offsetHeight - sheet.offsetHeight : 0);
+// px of map the floating desktop panel covers on the right; 0 when it is a phone bottom sheet
+const panelCover = () => {
+  const p = $('#view-map .panel');
+  return getComputedStyle(p).position === 'absolute' ? p.offsetWidth + 12 : 0;
+};
 // centre the station in the part of the map left visible
 function panToStation(s) {
-  const at = map.project([s.lat, s.lon]).add([0, sheetCover() / 2]);
+  const at = map.project([s.lat, s.lon]).add([panelCover() / 2, sheetCover() / 2]);
   map.panTo(map.unproject(at), {animate: !REDUCED});
 }
 
@@ -282,6 +345,12 @@ trip = mountTrip($('#pane-trip'), {
   onPicking: (active) => setSheet(!active), // phones: get the sheet out of the way while picking
 });
 
+$('#st-close').addEventListener('click', () => {
+  select(null);
+  picker.focus();
+});
+map.on('zoomend', () => paint(replayFrame)); // dot sizes follow the zoom
+
 const replayBar = mountReplay($('#view-map .map-wrap'), {getState: () => state, paint,
   onOpen: () => setSheet(false)}); // phones: the open sheet would cover the bar
 
@@ -293,10 +362,10 @@ function renderTitle() {
 function renderPanel() {
   const s = state.stations.find((x) => x.id === state.selected);
   renderTitle();
-  $('#hint').hidden = Boolean(s);
+  $('#overview').hidden = Boolean(s);
   $('#station').hidden = !s;
   if (s) renderStation(s);
-  renderRiskList();
+  renderOverview();
   renderPicker();
 }
 
