@@ -1,13 +1,13 @@
 // Pure helpers for the Flows and Model views: scales, SVG geometry and display text. No DOM.
 
 const DAY_MS = 86400000;
-const R_MIN = 12;
-const R_MAX = 34;
+const R_MIN = 10;
+const R_MAX = 28;
 const W_MIN = 1.5;
 const W_MAX = 6;
 const BEND = 0.2; // control-point offset as a share of the arrow length
 const LEAVING = [0xFF, 0x8A, 0x4C];
-const ARRIVING = [0x22, 0xB8, 0xCF];
+const ARRIVING = [0x4D, 0xAB, 0xF7]; // --full: gaining bikes is blue everywhere
 const HEAT_BASE = [0x1B, 0x20, 0x28]; // zero, a raised dark cell on the dark panel
 
 export const hourText = (h) => `${String(h).padStart(2, '0')}:00`;
@@ -39,6 +39,39 @@ export function arrowPath(a, b, ra, rb) {
   const sx = a.x + ux * ra, sy = a.y + uy * ra, ex = b.x - ux * rb, ey = b.y - uy * rb;
   const cx = (sx + ex) / 2 - uy * BEND * len, cy = (sy + ey) / 2 + ux * BEND * len;
   return `M${r(sx)} ${r(sy)} Q${r(cx)} ${r(cy)} ${r(ex)} ${r(ey)}`;
+}
+
+// Which zone names fit: greedy in the given (priority) order, a label is kept unless its box overlaps a kept
+// label or another zone's circle. items: [{x, y, r, w}] in px, label centred under its circle; returns booleans.
+const LABEL_H = 13, LABEL_GAP = 3;
+export function placeLabels(items) {
+  const box = ({x, y, r, w}) => ({l: x - w / 2, r: x + w / 2, t: y + r + LABEL_GAP, b: y + r + LABEL_GAP + LABEL_H});
+  const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+  const circles = items.map(({x, y, r}) => ({l: x - r, r: x + r, t: y - r, b: y + r}));
+  const kept = [];
+  return items.map((it, i) => {
+    const b = box(it);
+    if (kept.some((k) => hit(b, k)) || circles.some((c, j) => j !== i && hit(b, c))) return false;
+    kept.push(b);
+    return true;
+  });
+}
+
+// Heatmap row order: the zones that lose most bikes over the morning peak first, those that gain most last, so the
+// commute reads as a gradient instead of noise.
+const PEAK = [7, 8, 9];
+export function heatOrder(net) {
+  const peak = (row) => PEAK.reduce((sum, h) => sum + (row?.[h] ?? 0), 0);
+  return net.map((row, i) => [peak(row), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i]) => i);
+}
+
+// The n zones losing and gaining most bikes in one hour (values aligned with zones); zero rows are left out.
+export function movers(zones, values, n = 3) {
+  const rows = zones.map((z, i) => ({name: z.name, v: values[i] ?? 0}));
+  return {
+    leaving: rows.filter((r) => r.v < 0).sort((a, b) => a.v - b.v).slice(0, n),
+    arriving: rows.filter((r) => r.v > 0).sort((a, b) => b.v - a.v).slice(0, n),
+  };
 }
 
 export function hasFlowData(f) {

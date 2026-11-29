@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {stationRisk} from './predict.js';
 import {NETWORKS, parseHash, weatherFrom, stationsFrom, historyFromLatest, riskInput, markerState, stateWords,
   topRisk, statusText, dockInfo, subtitle, sparkPaths, stationOptions, computeRiskMap, countAlerts, baselineRatios,
-  ratioText, trackText, UNKNOWN} from './app-logic.js';
+  ratioText, trackText, UNKNOWN, cityCounts, verdict} from './app-logic.js';
 
 const synth = JSON.parse(fs.readFileSync(new URL('./predict.fixture.json', import.meta.url), 'utf8'));
 const MIN = 60000;
@@ -196,4 +196,24 @@ test('trackText: how many alerts came true and how many events had an alert, per
   assert.equal(trackText({alerts: 0, hits: 0, events: 0, caught: 0}, 'full'),
     'No alerts and no station filled up in the last 3 hours');
   assert.equal(trackText(null, 'empty'), 'Not enough recent snapshots yet');
+});
+
+test('cityCounts counts stations per map colour and those with a verdict', () => {
+  const stations = [{id: 'a', bikes: 3}, {id: 'b', bikes: 0}, {id: 'c', bikes: 2}, {id: 'd', bikes: 5}, {id: 'e', bikes: 1}];
+  const risks = new Map([
+    ['a', {risk: {state: 'ok', pEmpty: 0.01, pFull: 0.01}}],
+    ['b', {risk: {state: 'off', pEmpty: null, pFull: null}}],
+    ['c', {risk: {state: 'empty', pEmpty: 0.3, pFull: 0}}],
+    ['d', {risk: {state: 'full', pEmpty: 0, pFull: 0.4}}],
+  ]); // e has no entry: unknown, shown as ok
+  assert.deepEqual(cityCounts(stations, risks), {total: 5, predicted: 4, ok: 2, empty: 1, full: 1, off: 1});
+});
+
+test('verdict never calls a station without an alert safe', () => {
+  assert.deepEqual(verdict({state: 'ok'}, 4), {kind: 'ok', text: 'No alert for the next 30 min'});
+  assert.equal(verdict({state: 'empty'}, 1).text, 'Alert · may run empty within 30 min');
+  assert.equal(verdict({state: 'full'}, 9).text, 'Alert · may fill up within 30 min');
+  assert.equal(verdict({state: 'off'}, 0).text, 'Empty now');
+  assert.equal(verdict({state: 'off'}, 7).text, 'Full now');
+  assert.equal(verdict(UNKNOWN, 3).kind, 'unknown');
 });

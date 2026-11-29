@@ -1,20 +1,24 @@
 // Flows view: zone circles and net-flow arrows on a Leaflet map, hour slider with play, zone x hour heatmap.
-import {hourText, signed, zoneRadius, arrowWidth, heatColor, arrowPath, hasFlowData} from './view-logic.js';
+import {hourText, signed, zoneRadius, arrowWidth, heatColor, arrowPath, hasFlowData, placeLabels, heatOrder, movers}
+  from './view-logic.js';
 import {el, svg} from './dom.js';
+import {addBasemap} from './basemap.js';
 
 const HOURS = 24;
 const START_HOUR = 8;
 const PLAY_MS = 800;
-const ROW_H = 18; // heatmap row height in px, matches .heat-labels div
+const ROW_H = 15; // heatmap row height in px, matches .heat-labels div
 const AXIS_HOURS = [0, 6, 12, 18, 23];
 const MAJOR_TICK = 6; // slider tick every 6 hours is taller
 const FIT_PAD = 40;
 const BAR_PAD = 110; // keep zones clear of the floating time bar
 const MAX_FIT_ZOOM = 14;
 const ARROW_GAP = 3; // px between arrowhead tip and target circle
-const LABEL_GAP = 13; // px from circle edge to zone-name baseline
+const LABEL_GAP = 13; // px from circle edge to zone-name baseline (placeLabels' box: 3 px gap + 13 px)
+const CHAR_W = 6.2; // average px per character of an 11 px zone name
+const VALUE_MIN_R = 15; // smaller circles keep their value in the tooltip only
 const PANE_Z = 450;
-const COLORS = {leaving: '#FF8A4C', arriving: '#22B8CF', neutral: '#8E959C', arrow: '#9AA5B1'};
+const COLORS = {leaving: '#FF8A4C', arriving: '#4DABF7', neutral: '#7D8796', arrow: '#C3CCD8'}; // CSS --empty/--full/--off
 const DAYS = {weekday: 'average weekday', weekend: 'average weekend day'};
 const NO_DATA = 'Flow patterns appear after a few days of data collection.';
 const NOTE = 'From station bike-count changes between 10-minute snapshots. The feed has no trip records, so arrows show '
@@ -45,9 +49,18 @@ function build(root) {
 
   d.sub = el('p', {class: 'muted'});
   d.msg = el('p', {class: 'flow-msg muted'}, NO_DATA);
+  d.leaving = el('ol');
+  d.arriving = el('ol');
+  d.movers = el('div', {class: 'movers'},
+    el('section', {class: 'leaving'}, el('h3', {}, el('span', {class: 'swatch leaving', 'aria-hidden': 'true'}), 'Losing bikes'),
+      d.leaving),
+    el('section', {class: 'arriving'}, el('h3', {}, el('span', {class: 'swatch arriving', 'aria-hidden': 'true'}), 'Gaining bikes'),
+      d.arriving));
   d.labels = el('div', {class: 'heat-labels'});
   d.heat = svg('svg', {class: 'heat-cells', preserveAspectRatio: 'none', role: 'img'});
   d.chart = el('div', {class: 'heat-wrap'},
+    el('h3', {}, 'Every zone, every hour'),
+    el('p', {class: 'muted'}, 'Zones losing most bikes in the morning peak (7–10 h) on top'),
     el('div', {class: 'heat'}, d.labels, d.heat,
       el('div', {class: 'heat-axis', 'aria-hidden': 'true'}, ...AXIS_HOURS.map((h) =>
         el('span', {style: `left: ${(h + 0.5) / HOURS * 100}%`}, String(h))))),
@@ -55,7 +68,7 @@ function build(root) {
       el('li', {}, el('span', {class: 'swatch leaving', 'aria-hidden': 'true'}), 'Bikes leaving'),
       el('li', {}, el('span', {class: 'swatch arriving', 'aria-hidden': 'true'}), 'Bikes arriving')));
   d.panel = el('aside', {class: 'panel', 'aria-label': 'Daily flow pattern'},
-    el('h2', {}, 'Daily flow pattern'), d.sub, d.msg, d.chart,
+    el('h2', {}, 'Daily flow pattern'), d.sub, d.msg, d.movers, d.chart,
     el('div', {class: 'note'}, el('h3', {}, 'How this is estimated'), el('p', {}, NOTE)));
   d.only = el('p', {class: 'coming'});
   root.replaceChildren(d.wrap, d.panel, d.only);
@@ -69,11 +82,7 @@ function build(root) {
 
 function createMap() {
   const map = L.map(ui.dom.map, {zoomAnimation: !REDUCED, fadeAnimation: !REDUCED, markerZoomAnimation: !REDUCED});
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · '
-      + 'Data <a href="https://citybik.es">CityBikes</a>',
-  }).addTo(map);
+  addBasemap(map, 'Data <a href="https://citybik.es">CityBikes</a>');
   const pane = map.createPane('flows');
   pane.style.zIndex = PANE_Z;
   // One SVG at the pane origin drawn in layer-point coordinates: it pans with the map, is hidden by Leaflet
@@ -112,12 +121,17 @@ function drawMap() {
       'marker-end': 'url(#flow-head)'},
     svg('title', {}, `${zones[i].name} → ${zones[j].name}: ${amount.toFixed(1)} bikes/hour`))];
   });
-  const circles = zones.map((z, i) => {
-    const {x, y} = pts[i], r = radii[i], v = signed(values[i]);
+  // names go to the zones with the biggest flows first and are dropped where they would collide
+  const byFlow = zones.map((_, i) => i).sort((a, b) => Math.abs(values[b]) - Math.abs(values[a]));
+  const fits = placeLabels(byFlow.map((i) => ({...pts[i], r: radii[i], w: zones[i].name.length * CHAR_W})));
+  const named = new Set(byFlow.filter((_, k) => fits[k]));
+  // big circles first, so small ones stay on top and clickable
+  const circles = [...byFlow].sort((a, b) => radii[b] - radii[a]).map((i) => {
+    const z = zones[i], {x, y} = pts[i], r = radii[i], v = signed(values[i]);
     return svg('g', {class: 'zone'},
       svg('circle', {cx: x, cy: y, r, fill: colorOf(values[i])}, svg('title', {}, `${z.name} · ${hourText(ui.hour)} · ${v}`)),
-      svg('text', {x, y, class: 'zone-value'}, v),
-      svg('text', {x, y: y + r + LABEL_GAP, class: 'zone-name'}, z.name));
+      r >= VALUE_MIN_R ? svg('text', {x, y, class: 'zone-value'}, v) : '',
+      named.has(i) ? svg('text', {x, y: y + r + LABEL_GAP, class: 'zone-name'}, z.name) : '');
   });
   const head = svg('marker', {id: 'flow-head', viewBox: '0 0 10 10', refX: 10, refY: 5, markerWidth: 3.5, markerHeight: 3.5,
     orient: 'auto'}, svg('path', {d: 'M0 0 L10 5 L0 10 Z', fill: COLORS.arrow}));
@@ -127,18 +141,30 @@ function drawMap() {
 function drawHeat(zones, net) {
   const {labels, heat} = ui.dom;
   const max = maxAbs(net.flat());
-  labels.replaceChildren(...zones.map((z) => el('div', {title: z.name}, z.name)));
-  const cells = zones.flatMap((z, i) => Array.from({length: HOURS}, (_, h) => {
-    const v = net[i]?.[h] ?? 0;
-    return svg('rect', {x: h, y: i, width: 1, height: 1, fill: heatColor(v, max)},
+  const order = heatOrder(zones.map((_, i) => net[i] ?? []));
+  labels.replaceChildren(...order.map((i) => el('div', {title: zones[i].name}, zones[i].name)));
+  const cells = order.flatMap((i, row) => Array.from({length: HOURS}, (_, h) => {
+    const z = zones[i], v = net[i]?.[h] ?? 0;
+    return svg('rect', {x: h, y: row, width: 1, height: 1, fill: heatColor(v, max)},
       svg('title', {}, `${z.name} · ${hourText(h)} · ${signed(v)}`));
   }));
   const outline = svg('rect', {class: 'heat-hour', x: ui.hour, y: 0, width: 1, height: zones.length});
   heat.setAttribute('viewBox', `0 0 ${HOURS} ${zones.length}`);
   heat.style.height = `${zones.length * ROW_H}px`;
   heat.setAttribute('aria-label', `Net bikes per hour for ${zones.length} zones over an ${DAYS[ui.day]}, `
-    + `orange for bikes leaving and teal for bikes arriving; ${hourText(ui.hour)} is outlined`);
+    + `orange for bikes leaving and blue for bikes arriving; ${hourText(ui.hour)} is outlined`);
   heat.replaceChildren(...cells, outline);
+}
+
+function drawMovers(zones) {
+  const net = netNow();
+  const top = movers(zones, zones.map((_, i) => net[i]?.[ui.hour] ?? 0));
+  const list = (node, rows) => node.replaceChildren(...(rows.length
+    ? rows.map((r) => el('li', {}, el('span', {title: r.name}, r.name), el('span', {}, signed(r.v))))
+    : [el('li', {class: 'none'}, 'None this hour')]));
+  list(ui.dom.leaving, top.leaving);
+  list(ui.dom.arriving, top.arriving);
+  ui.dom.movers.setAttribute('aria-label', `At ${hourText(ui.hour)}`);
 }
 
 function renderControls() {
@@ -163,8 +189,10 @@ function render() {
   if (!ui.map) createMap();
   ui.map.invalidateSize();
   if (!ui.fitted) {
+    // the floating panel covers the map's right edge on desktop; on phones it sits below the map
+    const cover = getComputedStyle(d.panel).position === 'absolute' ? d.panel.offsetWidth + 12 : 0;
     ui.map.fitBounds(zones.map((z) => [z.lat, z.lon]), {paddingTopLeft: [FIT_PAD, FIT_PAD],
-      paddingBottomRight: [FIT_PAD, BAR_PAD], maxZoom: MAX_FIT_ZOOM, animate: false});
+      paddingBottomRight: [FIT_PAD + cover, BAR_PAD], maxZoom: MAX_FIT_ZOOM, animate: false});
     ui.fitted = true;
   }
   drawMap();
@@ -172,8 +200,11 @@ function render() {
   const data = hasFlowData(flowsNow());
   d.sub.textContent = `Net bikes per hour by zone, ${DAYS[ui.day]}`;
   d.msg.hidden = data;
-  d.chart.hidden = !data;
-  if (data) drawHeat(zones, netNow());
+  d.chart.hidden = d.movers.hidden = !data;
+  if (data) {
+    drawMovers(zones);
+    drawHeat(zones, netNow());
+  }
 }
 
 function play() {

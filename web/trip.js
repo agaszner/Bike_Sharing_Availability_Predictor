@@ -242,12 +242,14 @@ export function mountTrip(root, {map, getState, onSelect, onChange = () => {}, o
     }
   }
 
-  // keep the plan clear of the phone bottom sheet when it is open over the map
+  // keep the plan clear of the panel: the floating card on the right (desktop) or the open bottom sheet (phone)
   function padding() {
     const panel = root.closest('.panel');
-    const over = getComputedStyle(panel).position === 'fixed' && panel.classList.contains('open')
-      ? Math.max(0, map.getContainer().getBoundingClientRect().bottom - panel.getBoundingClientRect().top) : 0;
-    return {paddingTopLeft: [24, 24], paddingBottomRight: [24, 24 + over]};
+    const pos = getComputedStyle(panel).position;
+    const box = map.getContainer().getBoundingClientRect(), p = panel.getBoundingClientRect();
+    const right = pos === 'absolute' ? Math.max(0, box.right - p.left) : 0;
+    const below = pos === 'fixed' && panel.classList.contains('open') ? Math.max(0, box.bottom - p.top) : 0;
+    return {paddingTopLeft: [24, 24], paddingBottomRight: [24 + right, 24 + Math.max(below, right ? 72 : 0)]}; // 72: legend
   }
 
   render();

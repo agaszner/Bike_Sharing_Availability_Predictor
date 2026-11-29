@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {clockText, keepFrame, hourText, signed, zoneRadius, arrowWidth, heatColor, arrowPath, hasFlowData, polyPoints, fmtMetric, fmtCount,
-  isTrained, targetMetrics, testWindowText, testWindowDays} from './view-logic.js';
+  isTrained, targetMetrics, testWindowText, testWindowDays, placeLabels, heatOrder, movers} from './view-logic.js';
 
 test('hourText pads to HH:00', () => {
   assert.equal(hourText(8), '08:00');
@@ -21,12 +21,12 @@ test('signed uses one decimal, + for positive, true minus for negative, 0 when i
 });
 
 test('zoneRadius grows with |value| by area between a minimum and a maximum', () => {
-  assert.equal(zoneRadius(0, 10), 12);
-  assert.equal(zoneRadius(0, 0), 12);
-  assert.equal(zoneRadius(10, 10), 34);
-  assert.equal(zoneRadius(-10, 10), 34);
-  assert.equal(zoneRadius(2.5, 10), 23); // 12 + 22 * sqrt(0.25)
-  assert.equal(zoneRadius(50, 10), 34);
+  assert.equal(zoneRadius(0, 10), 10);
+  assert.equal(zoneRadius(0, 0), 10);
+  assert.equal(zoneRadius(10, 10), 28);
+  assert.equal(zoneRadius(-10, 10), 28);
+  assert.equal(zoneRadius(2.5, 10), 19); // 10 + 18 * sqrt(0.25)
+  assert.equal(zoneRadius(50, 10), 28);
 });
 
 test('arrowWidth scales linearly with amount', () => {
@@ -36,13 +36,13 @@ test('arrowWidth scales linearly with amount', () => {
   assert.equal(arrowWidth(5, 0), 1.5);
 });
 
-test('heatColor is a diverging scale: dark at 0, teal when arriving, orange when leaving', () => {
+test('heatColor is a diverging scale: dark at 0, blue when arriving, orange when leaving', () => {
   assert.equal(heatColor(0, 5), '#1b2028');
   assert.equal(heatColor(3, 0), '#1b2028');
-  assert.equal(heatColor(5, 5), '#22b8cf');
+  assert.equal(heatColor(5, 5), '#4dabf7');
   assert.equal(heatColor(-5, 5), '#ff8a4c');
   assert.equal(heatColor(-9, 5), '#ff8a4c');
-  assert.equal(heatColor(2.5, 5), '#1f6c7c'); // halfway from #1B2028 to #22B8CF
+  assert.equal(heatColor(2.5, 5), '#346690'); // halfway from #1B2028 to #4DABF7
   assert.equal(heatColor(-2.5, 5), heatColor(-2.5, -5)); // symmetric, sign of max ignored
 });
 
@@ -134,4 +134,28 @@ test('keepFrame keeps the shown time across a refresh, else clamps the index', (
   assert.equal(keepFrame([10, 20, 30], 0, [20, 30, 40]), 0); // oldest dropped: clamp
   assert.equal(keepFrame([10, 20, 30, 40], 3, [10, 20]), 1); // fewer frames: clamp to the last
   assert.equal(keepFrame([10, 20], 1, [10, 20, 30]), 1);
+});
+
+test('placeLabels keeps labels in priority order and drops those that collide', () => {
+  const items = [
+    {x: 100, y: 100, r: 20, w: 60}, // first: always kept
+    {x: 110, y: 104, r: 10, w: 60}, // its label box overlaps the first label
+    {x: 300, y: 100, r: 10, w: 40}, // far away: kept
+    {x: 300, y: 70, r: 10, w: 40}, // its label would cover the circle of the zone just below it
+  ];
+  assert.deepEqual(placeLabels(items), [true, false, true, false]);
+  assert.deepEqual(placeLabels([]), []);
+});
+
+test('heatOrder sorts zones from most bikes lost to most gained over the morning peak', () => {
+  const row = (v) => Array.from({length: 24}, (_, h) => (h >= 7 && h <= 9 ? v : 99));
+  assert.deepEqual(heatOrder([row(1), row(-2), row(0), row(-2)]), [1, 3, 2, 0]); // ties keep their order
+});
+
+test('movers lists the biggest losers and gainers of one hour', () => {
+  const zones = ['a', 'b', 'c', 'd', 'e'].map((name) => ({name}));
+  assert.deepEqual(movers(zones, [-1, 3, -4, 0, 2], 2), {
+    leaving: [{name: 'c', v: -4}, {name: 'a', v: -1}],
+    arriving: [{name: 'b', v: 3}, {name: 'e', v: 2}],
+  });
 });
