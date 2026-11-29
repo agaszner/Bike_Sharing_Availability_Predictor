@@ -98,16 +98,20 @@ function trackCard(state) {
   // a target the replay never gave a probability for is not predicted in this city (Budapest has no docks): no row
   const predicted = (t) => !replay.frames.length
     || replay.frames.some((f) => [...f.values()].some(({risk}) => risk[P_KEY[t]] != null));
-  const rows = !track ? [el('p', {class: 'muted'}, 'Loading live data…')]
-    : ['empty', 'full'].filter((t) => model.targets?.[t] && predicted(t)).map((t) => {
-      const m = targetMetrics(model, 'all', t);
-      return el('div', {class: 'trow'},
-        el('span', {class: 'trow-name'}, TARGETS[t][0].toUpperCase() + TARGETS[t].slice(1)),
-        el('span', {}, trackText(track[t], t)),
-        el('span', {class: 'muted'}, `test set: precision ${fmtMetric(m?.precision)}, recall ${fmtMetric(m?.recall)}`));
-    });
+  const city = NETWORKS.find((n) => n.id === state.network).name;
+  // the heading's city when its test set has the figures (none for Budapest and Bratislava "fills up"), else all
+  const testLine = (t) => {
+    const own = targetMetrics(model, state.network, t);
+    const [m, scope] = Number.isFinite(own?.precision) ? [own, city] : [targetMetrics(model, 'all', t), 'all cities'];
+    return `test set (${scope}): precision ${fmtMetric(m?.precision)}, recall ${fmtMetric(m?.recall)}`;
+  };
+  const rows = !track ? [el('p', {class: 'muted'}, state.failed ? 'Live data unavailable' : 'Loading live data…')]
+    : ['empty', 'full'].filter((t) => model.targets?.[t] && predicted(t)).map((t) => el('div', {class: 'trow'},
+      el('span', {class: 'trow-name'}, TARGETS[t][0].toUpperCase() + TARGETS[t].slice(1)),
+      el('span', {}, trackText(track[t], t)),
+      el('span', {class: 'muted'}, testLine(t))));
   return el('section', {class: 'mbox mtrack'},
-    el('h3', {}, `Did it come true? · ${NETWORKS.find((n) => n.id === state.network).name}, last 3 hours`),
+    el('h3', {}, `Did it come true? · ${city}, last 3 hours`),
     el('p', {class: 'muted'}, 'Each alert is one station at one 10-minute snapshot, counted like the test set.'),
     ...(state.demo ? [el('p', {class: 'demo-note', role: 'note'}, DEMO_NOTE)] : []),
     ...rows);

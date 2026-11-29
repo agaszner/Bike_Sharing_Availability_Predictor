@@ -70,3 +70,14 @@ test('trackRecord counts alerts, hits, events and caught per target', () => {
   assert.deepEqual(trackRecord({times, frames: [frames[1], frames[1], frames[2], frames[3]]}, lat, model),
     {empty: null, full: null});
 });
+
+test('trackRecord scores only snapshots at least 30 minutes older than the newest', () => {
+  const times = [0, 10, 20, 30, 40].map((m) => m * MIN);
+  const lat = {ts: times.map((t) => new Date(t).toISOString()), stations: {
+    a: [[3, 5], [3, 5], [3, 5], [0, 8], [2, 6]],   // empty labels 1, 1, 1 (20 min old: 20 min look-ahead), -, -
+  }};
+  const alert = new Map([['a', {risk: {state: 'empty', pEmpty: 0.9, pFull: null}}]]);
+  const rep = {times, frames: times.map(() => alert)};
+  assert.deepEqual(trackRecord(rep, lat, {targets: {empty: {threshold: 0.5}}}).empty,
+    {alerts: 2, hits: 2, events: 2, caught: 2}); // frame 2 (alerted, labelled 1) is too young to score
+});

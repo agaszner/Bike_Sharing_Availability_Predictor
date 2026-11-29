@@ -61,6 +61,7 @@ export function replay(latest, stations, netProfiles, model, weather, threshold)
 
 // Per target over the station-snapshots with a label and a probability: alerts (p >= threshold), hits (alerts that
 // happened), events (label 1), caught (events alerted on). null for an untrained target or no such rows.
+// Only snapshots at least 30 minutes older than the newest are scored: a younger one has a shorter look-ahead.
 export function trackRecord({times, frames}, latest, model) {
   const labels = new Map();
   const labelOf = (id) => {
@@ -75,7 +76,7 @@ export function trackRecord({times, frames}, latest, model) {
     const threshold = m.threshold ?? RISK_THRESHOLD;
     const c = {alerts: 0, hits: 0, events: 0, caught: 0};
     let rows = 0;
-    frames.forEach((frame, k) => frame.forEach(({risk}, id) => {
+    frames.forEach((frame, k) => times[k] + HORIZON <= times.at(-1) && frame.forEach(({risk}, id) => {
       const y = labelOf(id)[target][k], p = risk[key];
       if (y == null || p == null) return;
       rows++;

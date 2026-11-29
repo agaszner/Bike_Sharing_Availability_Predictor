@@ -381,6 +381,7 @@ async function loadLive() {
   if (!stations) {
     state.failed = true;
     renderStatus();
+    mountTrack($('#view-model'), state); // "Live data unavailable" instead of "Loading live data…"
     return;
   }
   Object.assign(state, {stations, weather, latest, updated: new Date(), failed: false});
