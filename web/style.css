@@ -196,9 +196,9 @@ main { position: relative; flex: 1; min-height: 0; }
 .stat { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--r); background: var(--raise); }
 .stat .num { font-size: 24px; font-weight: 700; line-height: 1.15; }
 .stat .label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
-.stat.empty .num { color: var(--empty); } .stat.full .num { color: var(--full); }
+.stat.empty .num { color: var(--empty); } .stat.full .num { color: var(--full); } .stat.none .num { color: var(--muted); }
 .stat.empty { background: linear-gradient(var(--empty-soft), var(--empty-soft)), var(--raise); }
-.stat.full { background: linear-gradient(var(--full-soft), var(--full-soft)), var(--raise); }
+.stat.full:not(.none) { background: linear-gradient(var(--full-soft), var(--full-soft)), var(--raise); }
 #risk { margin-top: 22px; }
 #risk-list { list-style: none; display: grid; gap: 2px; margin-top: 8px; }
 #risk-list button {
@@ -354,7 +354,7 @@ main { position: relative; flex: 1; min-height: 0; }
 .movers h3 { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 12px; color: var(--ink-2); }
 .movers ol { display: grid; gap: 5px; list-style: none; font-size: 12px; }
 .movers li { display: flex; justify-content: space-between; gap: 8px; }
-.movers li span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.movers li span:first-child { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .movers li span:last-child { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
 .movers .leaving li span:last-child { color: var(--empty); } .movers .arriving li span:last-child { color: var(--full); }
 .movers .none { color: var(--muted); font-size: 12px; }

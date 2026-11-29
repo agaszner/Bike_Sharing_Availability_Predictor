@@ -24,6 +24,8 @@ const PAINT = {
   highway_motorway_subtle: {'line-color': '#212B39'},
   railway: {'line-color': '#212A36'}, railway_transit: {'line-color': '#212A36'}, railway_minor: {'line-color': '#212A36'},
   railway_dashline: {'line-color': BG}, railway_transit_dashline: {'line-color': BG}, railway_minor_dashline: {'line-color': BG},
+  'aeroway-runway': {'line-color': '#1E2733'}, 'aeroway-taxiway': {'line-color': '#18202A'},
+  'aeroway-runway-casing': {'line-color': '#1E2733'}, 'aeroway-area': {'fill-color': '#141B24'},
   water_name: {'text-color': '#3C6680', 'text-halo-color': WATER},
   highway_name_other: {'text-color': '#4E5B6B', 'text-halo-color': BG},
   highway_name_motorway: {'text-color': '#56637A'},

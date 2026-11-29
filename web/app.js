@@ -225,7 +225,9 @@ function renderOverview() {
   $('#ov-stats').replaceChildren(stat('all', c.total.toLocaleString('en-GB'), 'stations online'),
     stat('off', c.off, 'empty or full now'),
     stat('empty', scored ? c.empty : '—', 'may run empty'),
-    stat('full', scored ? c.full : '—', 'may fill up'));
+    // no station got a "fills up" probability (no docks, e.g. Budapest): say so rather than show 0
+    state.stations.some((s) => state.risks.get(s.id)?.risk.pFull != null)
+      ? stat('full', c.full, 'may fill up') : stat('full none', '—', 'fill-up not forecast here'));
   renderRiskList();
 }
 
