@@ -396,7 +396,7 @@ main { position: relative; flex: 1; min-height: 0; }
 .compare div { display: grid; grid-template-columns: 64px 1fr 40px; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .compare .bar { height: 6px; border-radius: 3px; background: var(--raise-2); overflow: hidden; }
 .compare .bar span { display: block; height: 100%; border-radius: 3px; background: var(--off); }
-.hcard.empty .compare .model span { background: var(--empty); } .hcard.full .compare .model span { background: var(--full); }
+.hcard.empty .compare .model .bar span { background: var(--empty); } .hcard.full .compare .model .bar span { background: var(--full); }
 .compare b { color: var(--ink); text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
 .section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 40px 0 14px; }
 .section-title h3 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
