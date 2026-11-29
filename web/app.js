@@ -10,6 +10,7 @@ import {mountModel, mountTrack} from './model-view.js';
 import {mountIntro} from './intro.js';
 import {mountReplay} from './replay.js';
 import {mountWhatIf} from './whatif.js';
+import {mountRebalance} from './rebalance.js';
 import {mountTrip} from './trip.js';
 import {addBasemap} from './basemap.js';
 
@@ -315,6 +316,7 @@ function panToStation(s) {
 // Station / Trip tabs; arrow keys move between them (roving tabindex)
 const tabs = [...document.querySelectorAll('.panel [role="tab"]')];
 const tripTab = () => $('#tab-trip').getAttribute('aria-selected') === 'true';
+const rebalanceTab = () => $('#tab-rebalance').getAttribute('aria-selected') === 'true';
 function showTab(name) {
   for (const t of tabs) {
     const on = t.dataset.tab === name;
@@ -322,6 +324,7 @@ function showTab(name) {
     t.tabIndex = on ? 0 : -1;
     $(`#${t.getAttribute('aria-controls')}`).hidden = !on;
   }
+  rebalance?.show(name === 'rebalance');
   renderTitle();
 }
 tabs.forEach((t, i) => {
@@ -355,6 +358,14 @@ $('#st-close').addEventListener('click', () => {
 map.on('zoomend', () => paint(replayFrame)); // dot sizes follow the zoom
 
 // replay and What-if share the markers, so opening one closes the other; phones: the open sheet would cover the bar
+// mounted after trip: both draw in the 'trip' map pane that mountTrip creates
+const rebalance = mountRebalance($('#pane-rebalance'), {map, getState: () => state,
+  onSelect: (id) => {
+    select(id);
+    const s = state.stations.find((x) => x.id === id);
+    if (s) panToStation(s);
+  }});
+
 const replayBar = mountReplay($('#view-map .map-wrap'), {getState: () => state, paint,
   onOpen: () => { whatIf.close(); setSheet(false); }});
 const whatIf = mountWhatIf($('#view-map .map-wrap'), {getState: () => state, paint,
@@ -362,7 +373,8 @@ const whatIf = mountWhatIf($('#view-map .map-wrap'), {getState: () => state, pai
 
 function renderTitle() {
   const s = state.stations.find((x) => x.id === state.selected);
-  $('#sheet-title').textContent = tripTab() ? trip?.summary() ?? '' : s ? s.name : $('#hint').textContent;
+  $('#sheet-title').textContent = tripTab() ? trip?.summary() ?? '' : rebalanceTab() ? rebalance?.summary() ?? ''
+    : s ? s.name : $('#hint').textContent;
 }
 
 function renderPanel() {
@@ -428,6 +440,7 @@ function render() {
   renderStatus();
   trip.refresh();
   whatIf.refresh();
+  rebalance.refresh();
 }
 
 async function loadStatic() {
@@ -473,6 +486,7 @@ function switchNetwork(network) {
   Object.assign(state, {network, stations: [], risks: new Map(), latest: null, weather: null, updated: null,
     failed: false, selected: null, replay: null, track: null});
   trip.reset();
+  rebalance.reset();
   replayBar.refresh(); // hides the button until the new city's frames arrive
   layer.clearLayers();
   pulses.clearLayers();

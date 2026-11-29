@@ -125,6 +125,7 @@ main { position: relative; flex: 1; min-height: 0; }
 
 /* Map footer: replay button above the legend, bottom left */
 .map-foot { position: absolute; left: var(--gap); bottom: 28px; z-index: 1000; display: grid; justify-items: start; gap: 8px; }
+.map-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .legend {
   display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 14px; border-radius: 999px; list-style: none;
   color: var(--ink-2); font-size: 12px;
@@ -348,6 +349,32 @@ main { position: relative; flex: 1; min-height: 0; }
 .trip-route.estimate { stroke-dasharray: 8 8; }
 .trip-glow { stroke: var(--accent); stroke-width: 12; stroke-opacity: .22; filter: blur(3px); stroke-linecap: round; stroke-linejoin: round; fill: none; }
 .trip-walk { stroke: var(--ink); stroke-width: 2; stroke-opacity: .7; stroke-dasharray: 1 6; stroke-linecap: round; fill: none; }
+
+/* Rebalance */
+.rb-intro { line-height: 1.55; }
+.rb-cap { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.rb-out { margin-top: 16px; }
+.rb-result { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: var(--r); background: var(--raise); }
+.rb-result .label { color: var(--muted); font-size: 12px; }
+.rb-result .big { font-size: 30px; font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.rb-result .arrow { color: var(--accent); }
+.rb-result .muted { font-size: 12px; }
+.rb-stops { display: grid; gap: 4px; margin-top: 14px; list-style: none; }
+.rb-stop { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: 10px; text-align: left; }
+.rb-stop:hover { background: var(--raise); }
+.rb-num, .rb-pin span {
+  display: grid; place-items: center; flex: none; width: 24px; height: 24px; border: 2px solid; border-radius: 50%;
+  background: var(--solid); color: var(--ink); font-size: 12px; font-weight: 750;
+}
+.rb-stop.pick .rb-num, .rb-pin.pick span { border-color: var(--full); }
+.rb-stop.drop .rb-num, .rb-pin.drop span { border-color: var(--empty); }
+.rb-pin span { box-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
+.rb-what { display: flex; flex-direction: column; min-width: 0; }
+.rb-what b { font-size: 13px; }
+.rb-name { overflow: hidden; color: var(--muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.rb-route { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-opacity: .85; stroke-dasharray: 2 7; stroke-linecap: round; stroke-linejoin: round; }
+.rb-route.moving { animation: march 1s linear infinite; }
+@keyframes march { to { stroke-dashoffset: -9; } }
 
 /* Flows */
 .flow-layer { position: absolute; left: 0; top: 0; overflow: visible; }

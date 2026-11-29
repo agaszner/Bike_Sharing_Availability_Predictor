@@ -6,6 +6,7 @@ import {distanceM, isDocked} from './trip-logic.js';
 const NEED_FILL = 0.4; // fill a receiver up to 40 % of its capacity
 const SPARE_FILL = 0.6; // a donor keeps 60 %
 const DONOR_FILL = 0.7; // a donor without an alert must be fuller than this
+const MIN_SPARE = 3; // fewer spare bikes are not worth a stop
 
 const byId = (a, b) => (a.station.id < b.station.id ? -1 : a.station.id > b.station.id ? 1 : 0);
 
@@ -21,7 +22,7 @@ export function planRun(stations, risks, netProfiles, model, {capacity, maxStops
     const r = riskOf(s);
     return r.state === 'full'
       || (r.state === 'ok' && r.pEmpty != null && r.pEmpty < th('empty') / 2 && s.bikes / cap(s) > DONOR_FILL);
-  }).map((s) => ({station: s, left: s.bikes - Math.round(cap(s) * SPARE_FILL)})).filter((d) => d.left > 0);
+  }).map((s) => ({station: s, left: s.bikes - Math.round(cap(s) * SPARE_FILL)})).filter((d) => d.left >= MIN_SPARE);
   if (!receivers.length) return {stops: [], km: 0, reason: 'no-alerts'};
   if (!donors.length) return {stops: [], km: 0, reason: 'no-donors'};
 
@@ -70,13 +71,32 @@ export function planRun(stations, risks, netProfiles, model, {capacity, maxStops
   return {stops: kept, km, reason: null};
 }
 
-// The stations with the plan's bikes moved; free docks move the other way at docked stations. Input untouched.
-export function applyPlan(stations, stops, netProfiles) {
+// station id -> net bikes the plan adds (negative where it picks up)
+function planDelta(stops) {
   const delta = new Map();
   for (const s of stops) delta.set(s.station.id, (delta.get(s.station.id) ?? 0) + (s.action === 'pick' ? -s.n : s.n));
+  return delta;
+}
+
+// The stations with the plan's bikes moved; free docks move the other way at docked stations. Input untouched.
+export function applyPlan(stations, stops, netProfiles) {
+  const delta = planDelta(stops);
   return stations.map((s) => {
     const d = delta.get(s.id);
     if (!d) return s;
     return {...s, bikes: s.bikes + d, slots: isDocked(s, netProfiles) && s.slots != null ? s.slots - d : s.slots};
   });
+}
+
+// latest/<network>.json with every snapshot of a moved station shifted by the same amount, so the model re-run on
+// the moved counts sees the same 10/30-minute changes as were observed (not a jump from the van). Input untouched.
+export function shiftHistory(latest, stops, netProfiles) {
+  if (!latest) return latest;
+  const stations = {...latest.stations};
+  for (const [id, d] of planDelta(stops)) {
+    if (!stations[id]) continue;
+    const docked = isDocked({id, virtual: false, slots: 0}, netProfiles);
+    stations[id] = stations[id].map((v) => v && [v[0] + d, docked && v[1] != null ? v[1] - d : v[1]]);
+  }
+  return {...latest, stations};
 }

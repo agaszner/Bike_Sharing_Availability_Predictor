@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planRun, applyPlan} from './rebalance-logic.js';
+import {planRun, applyPlan, shiftHistory} from './rebalance-logic.js';
 
 const M_PER_DEG = 6371000 * Math.PI / 180;
 const at = (m) => ({lat: 47.5 + m / M_PER_DEG, lon: 19});
@@ -77,4 +77,23 @@ test('applyPlan moves bikes and free docks and conserves the city total', () => 
   assert.equal(sum(moved), sum(st));
   assert.deepEqual(moved.find((s) => s.id === 'R2'), {...st[3], bikes: 4, slots: 6});
   assert.equal(st[3].bikes, 1); // input untouched
+});
+
+test('shiftHistory moves the recent snapshots with the plan, so the observed 10/30-minute changes stay the same', () => {
+  const {st, risks, profiles} = city();
+  const stops = planRun(st, risks, profiles, model, {capacity: 20}).stops;
+  const latest = {ts: ['t0', 't1'], stations: {R2: [[2, 8], null], D2: [[10, 0], [10, 0]], X: [[5, 5], [5, 5]]}};
+  const out = shiftHistory(latest, stops, profiles);
+  assert.deepEqual(out.stations.R2, [[5, 5], null]); // +3 bikes, -3 free docks; a missing snapshot stays missing
+  assert.deepEqual(out.stations.D2, [[6, 4], [6, 4]]);
+  assert.equal(out.stations.X, latest.stations.X);
+  assert.deepEqual(latest.stations.R2, [[2, 8], null]); // input untouched
+  assert.equal(shiftHistory(null, stops, profiles), null);
+});
+
+test('a station with fewer than 3 spare bikes is not worth a stop', () => {
+  const {st, risks, profiles} = city();
+  st[2] = {...st[2], bikes: 8, slots: 2}; // D1 may still fill up, but only 2 above 60 %
+  const plan = planRun(st, risks, profiles, model, {capacity: 20});
+  assert.deepEqual(moves(plan), [['D2', 'pick', 4], ['R1', 'drop', 3], ['R2', 'drop', 1]]);
 });
