@@ -2,10 +2,11 @@
 import numpy as np
 import pandas as pd
 
-LOCAL = ["bikes", "slots", "cap", "fill", "d10", "d30", "hour_sin", "hour_cos", "is_weekend", "base",
-         "temp", "precip", "wind", "drift", "stock", "dock_stock"]
+FEATURES = ["bikes", "slots", "cap", "fill", "d10", "d30", "hour_sin", "hour_cos", "is_weekend", "base",
+            "temp", "precip", "wind", "drift", "stock", "dock_stock"]
+# Tested on 2026-11-29 and not deployed (no gain on the test days): train.py reports the model with them as
+# pr_auc_nb. See the README, "Neighbour features".
 NEIGHBOR = ["nb_fill", "nb_empty", "nb_full", "nb_d10"]
-FEATURES = LOCAL + NEIGHBOR
 TZ = "Europe/Budapest"
 LABELS = {"empty": "empty_30", "full": "full_30"}
 WEATHER = ["temp", "precip", "wind"]
@@ -204,7 +205,6 @@ def build_matrix(df, weather_df, profiles, target):
     Unknown stations: cap = max(1, bikes + slots), base and activity from `_default`, not dock.
     Missing weather (no reading within 60 min before) → median of `weather_df`, or 0 if it has none."""
     label = LABELS[target]
-    nb = neighbor_features(df, profiles)
     prof = [profiles[n].get(s) for n, s in zip(df.network, df.station_id)]
     eligible = df.bikes > 0 if target == "empty" else np.array([bool(p and p["dock"]) for p in prof]) & (df.slots > 0)
     keep = (eligible & df[label].notna()).to_numpy()
@@ -230,6 +230,5 @@ def build_matrix(df, weather_df, profiles, target):
         "is_weekend": (local.dt.day_of_week >= 5).to_numpy(float),
         **profile_features(bikes, slots, src, hour, target),
         **{c: m[c].fillna(med[c]).to_numpy(float) for c in WEATHER},
-        **{c: nb.loc[d.index, c].to_numpy(float) for c in NEIGHBOR},
     }, index=d.index)[FEATURES]
     return X, d[label]
