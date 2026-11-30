@@ -569,9 +569,11 @@ arrows of at least 1 bike per hour.
 
 ## Results
 
-Data collection began on 2026-11-12, so no real results exist yet.
-Numbers: to be filled after the final training run on 2026-12-03.
-They will come from `web/model.json`, the same numbers the Model view shows.
+Data collection began on 2026-11-12. The model is retrained every night (`train.yml`), so the scores move a little
+from day to day; the Model view always shows those of the current `web/model.json`. For example, the run of
+2026-11-30 (test window 2026-11-26 22:00 to 2026-11-30 11:40 UTC) scored PR-AUC 0.121 for runs empty and 0.188 for
+fills up, against 0.024 and 0.018 for the baseline.
+The tables below will hold the numbers of the final training run on 2026-12-03, from the same `web/model.json`.
 
 Overall (test window: to be filled)
 

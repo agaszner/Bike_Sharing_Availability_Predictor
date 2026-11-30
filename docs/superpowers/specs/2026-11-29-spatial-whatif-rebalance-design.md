@@ -3,6 +3,14 @@
 Date: 2026-11-29. Deadline: the final training run on 2026-12-03. Approved in chat: all three, option (a) each,
 built inline (no subagents).
 
+> **Outcome (2026-11-29).** What-if and Rebalance were built as designed, with two changes: What-if at a future hour
+> uses the usual 10/30-minute changes from the profile drift instead of zero, and Rebalance skips donors with fewer
+> than 3 spare bikes and shifts the moved stations' history so the van does not look like a recent change.
+> The neighbour features were measured but **not deployed**: they did not raise the test PR-AUC (0.1126 → 0.1127 for
+> runs empty, 0.1685 → 0.1682 for fills up), so `FEATURES` stays at 16. The ablation is stored as `pr_auc_nb` (not
+> `pr_auc_local`), the Model view's city table shows it as a "+ Neighbours" column, and the browser, `explain.js` and
+> the parity fixture were not changed. Section 1 below is the original plan, kept for the record.
+
 ## Intent
 
 After the UI refresh the site looks good; this round adds depth and a "wow" moment for the +1 grade. Three parts,
