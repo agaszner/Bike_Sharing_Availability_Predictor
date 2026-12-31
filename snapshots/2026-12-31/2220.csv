@@ -580,7 +580,7 @@ mol-bubi,af4d39b11026509f52b54a01a31f5125,6,0
 mol-bubi,af53c3163292c80b3df675b32c79e337,7,0
 mol-bubi,af94299cded5fe06f9ad7356869aede5,0,2
 mol-bubi,afc14ebacd08bebebf033c6051d06baf,0,2
-mol-bubi,afce3a7fb21ad0bb1f54622c092bb197,0,15
+mol-bubi,afce3a7fb21ad0bb1f54622c092bb197,1,14
 mol-bubi,b00104268963f3623201984b6e4e5e8e,2,31
 mol-bubi,b012eb34204e669c4eb4eb0af64fa829,1,1
 mol-bubi,b04e967221e161e43233e9a827825341,1,1
@@ -677,7 +677,7 @@ mol-bubi,cabba10e205458f0a44c6caaf78f511b,0,1
 mol-bubi,cc39576fc7ac033c98cd9a4dddcd4037,1,1
 mol-bubi,cc9935068a87d9b83b6efdba848994e0,0,2
 mol-bubi,cccf06233a69710dee09c6ab32d303fb,19,6
-mol-bubi,cd149ca66deff7e836b8e0706c3aec1f,8,32
+mol-bubi,cd149ca66deff7e836b8e0706c3aec1f,7,33
 mol-bubi,cd8ddc9f52c4191dff5ce33c0a8ffc43,4,0
 mol-bubi,cda3e00d40e004e52a554fa2817698b4,5,4
 mol-bubi,cdcaf02b0508151e3fb313e26741d4ef,2,0
@@ -729,7 +729,7 @@ mol-bubi,dc1ff4fcdf9a31cfd77f1bca927f63cb,0,1
 mol-bubi,dc2ca270a8033600d52bf48c5c957247,3,0
 mol-bubi,dc34052f3f475cfa92d07418f3792fdc,10,0
 mol-bubi,dc47cf660cfac52b3f4eca8f6c6c08c4,0,2
-mol-bubi,dc998bbb925acfb0957b6317f8e74b4b,16,16
+mol-bubi,dc998bbb925acfb0957b6317f8e74b4b,15,17
 mol-bubi,dce24be16ec6455c541a9150248f21a6,2,0
 mol-bubi,dd03811bbcac7bbabf8076c74806def4,0,2
 mol-bubi,ddcbcf902733077881275b5d08015ecb,0,2
@@ -877,7 +877,7 @@ wienmobil-rad,1d20a3c069f5db9c048e0ff5efe66c62,21,0
 wienmobil-rad,1d3b30db722cd416bd5b83213011c097,17,6
 wienmobil-rad,1d3b561c8a1b4daf5b4ce93765bb0660,24,4
 wienmobil-rad,1d9373a589737cc2bd188dc5d92dd6cb,10,4
-wienmobil-rad,1ebf090335713d07001bda248b841bb6,12,0
+wienmobil-rad,1ebf090335713d07001bda248b841bb6,14,0
 wienmobil-rad,1ed7800c7297232b1106dfa7ee103809,6,
 wienmobil-rad,208c4639a4d6a7abba4a7d816e5ca4ee,1,
 wienmobil-rad,2118a75c7f374e17001fb56edaaf2e66,0,15
@@ -891,7 +891,7 @@ wienmobil-rad,281de9f532fc5887284b0054494a431c,18,0
 wienmobil-rad,28d65b869c13427a5f695827bbdd09a4,17,6
 wienmobil-rad,29c1cf6a7e8b0f91bd6b9fc99903d181,21,2
 wienmobil-rad,2a92b3fb497750572b03443a8ecbad06,5,
-wienmobil-rad,2a9b6b63f9841f6e2f3cf94603e61802,28,10
+wienmobil-rad,2a9b6b63f9841f6e2f3cf94603e61802,30,8
 wienmobil-rad,2ae064a80c37171a235725d266946b54,23,0
 wienmobil-rad,2b26762a54d5b76a16c35f68697f419b,9,6
 wienmobil-rad,2c204ec969a714433444d5be094170e4,25,0
@@ -909,7 +909,7 @@ wienmobil-rad,34f81035511b2819064be1b03852ba6c,6,5
 wienmobil-rad,35620c1cf38b7e1ce8e895a4f49503ac,5,
 wienmobil-rad,3619924447844f0299b61a162bf8c545,1,15
 wienmobil-rad,3737cd364b3257b496e603ed9968043f,13,
-wienmobil-rad,37bfef10ecaeae2f2c68385629ee2e53,29,0
+wienmobil-rad,37bfef10ecaeae2f2c68385629ee2e53,31,0
 wienmobil-rad,3a4d9b2597eb158b5fd9c560563fbe80,3,
 wienmobil-rad,3ab92bb1b0a77911f8d27eca92db0ac7,24,4
 wienmobil-rad,3c59ddb9ba7193147a41ae6f67d2cd08,13,4
@@ -947,7 +947,7 @@ wienmobil-rad,6117771f680ef0180c9cb071202362f7,12,3
 wienmobil-rad,634cfc0b2b62e4c34f72d8d7c2a3499e,3,14
 wienmobil-rad,6373402d6926117312205d9d66bfebde,29,0
 wienmobil-rad,684902e83a85fd725eae7c69708e404d,37,0
-wienmobil-rad,6b3989a0038617ab0289c344ea59aca4,5,11
+wienmobil-rad,6b3989a0038617ab0289c344ea59aca4,4,12
 wienmobil-rad,6ceb52d6add69e09ce148c256cc16018,22,0
 wienmobil-rad,6d114c2a32eb866f7d294c713bb7e4e0,18,2
 wienmobil-rad,6dc6222be10192db0190df44ed2d8c3a,11,0
@@ -989,7 +989,7 @@ wienmobil-rad,850ae86b3ea4883bb416e0957e3015d7,10,4
 wienmobil-rad,851af738c431a0f1595d19bfa9abb60a,25,0
 wienmobil-rad,87432d5946ae56edba395ed90b80608e,7,
 wienmobil-rad,878ff66e1bac8011dcd2188b51a70e8f,9,3
-wienmobil-rad,895594df8fd71fa1879e883482c28016,16,6
+wienmobil-rad,895594df8fd71fa1879e883482c28016,18,4
 wienmobil-rad,89b7a1eb692139dc1efa409f8f0a5b19,22,0
 wienmobil-rad,8a8673a57d53cd0cc3441841b550c2b3,4,
 wienmobil-rad,8b69ef7aa1294125b3bf82ace669d258,9,7
@@ -1064,7 +1064,7 @@ wienmobil-rad,ce1f6ab36ef1f05ffd9f003f07f06ca0,20,8
 wienmobil-rad,ce440c67b16552f69ab311eb419a00bd,26,0
 wienmobil-rad,cf3d23bf09354783a51ffeb7326d8bd9,16,
 wienmobil-rad,cfe6c805ab37315a8f5bdf886fffd75a,7,
-wienmobil-rad,d02d5c0154428d616d09609937e53755,13,25
+wienmobil-rad,d02d5c0154428d616d09609937e53755,15,23
 wienmobil-rad,d1d73fccd6eb8b4c27d6aeec995e3292,14,7
 wienmobil-rad,d27a93b21f78f30e2697682f6d291acc,24,0
 wienmobil-rad,d29788f59e9e717f96beb9b381cd2baa,39,7
@@ -1082,7 +1082,7 @@ wienmobil-rad,d94c71b9221f5a74a2cb4fc29c508292,20,1
 wienmobil-rad,d9a331ab1ebb50d00ca0203dda09698e,8,7
 wienmobil-rad,db3ff1b6d19a6a52c4248a8eaa8a241d,3,
 wienmobil-rad,dd0e4784662ca727d6905e347c37a64b,7,9
-wienmobil-rad,de89b5c826f01e12b2060a485d9b77bf,7,
+wienmobil-rad,de89b5c826f01e12b2060a485d9b77bf,9,
 wienmobil-rad,e14686cc939e27a8c28b35af3d72c6f6,10,
 wienmobil-rad,e15edb9b57becdf0e1cf4a1f837dee4d,14,6
 wienmobil-rad,e36f2b5df1efeccdfbf6d1de12a6fca1,13,
@@ -1098,7 +1098,7 @@ wienmobil-rad,efd610873e9adfa1cc950b350360d75e,2,
 wienmobil-rad,f12cf0861e3f5aee3c33e64209ea5c15,12,8
 wienmobil-rad,f1a5375c334204b8b9bdefa8e24b559f,15,7
 wienmobil-rad,f3c757dd26b662783b1a405b5857c68f,20,0
-wienmobil-rad,f5c085c23b68db17d52634d46a8a8245,15,
+wienmobil-rad,f5c085c23b68db17d52634d46a8a8245,14,
 wienmobil-rad,f659ee7093c789866fface748b05e8ed,22,13
 wienmobil-rad,f728484d7afc1299b55718f0b727663a,7,
 wienmobil-rad,f86f21a248152c901761185add9abd05,12,10
